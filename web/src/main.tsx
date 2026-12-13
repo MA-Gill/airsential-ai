@@ -1,0 +1,148 @@
+import React,{useEffect,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {places,Place,fmt,wx,aq,river,read,rain72} from './data'
+import {Atlas} from './Atlas'
+import geo from './geo.json'
+import study from './study.json'
+import './style.css'
+
+const pakistan='https://ffd.pmd.gov.pk/river-state'
+const india='https://ffs.india-water.gov.in/'
+const archive='https://archive-api.open-meteo.com/v1/archive?latitude=31.55&longitude=74.34&start_date=2024-07-01&end_date=2024-07-03&daily=precipitation_sum&timezone=Asia%2FKarachi'
+const tabs=['Overview','River flow','Study','Pipeline']
+const zones=['Pakistan','India']
+const dname=(d:string)=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})
+function Link({href,children}:{href:string,children:React.ReactNode}){return <a href={href} target="_blank" rel="noreferrer">{children} ↗</a>}
+function useSeries(url:string,minutes:number,refresh:number){
+ const [result,save]=useState<{url:string,stamp:number,record:any}>()
+ useEffect(()=>{
+  const c=new AbortController()
+  const timer=setTimeout(()=>{read(url,c.signal,minutes).then(data=>{if(!c.signal.aborted)save({url,stamp:refresh,record:data})}).catch(()=>{if(!c.signal.aborted)save({url,stamp:refresh,record:null})})},250)
+  return ()=>{clearTimeout(timer);c.abort()}
+ },[url,refresh])
+ return result?.url===url&&result.stamp===refresh?result.record:undefined
+}
+function Message({data}:{data:any}){return data?<small>{data.current?.time.replace('T',' ')} {data.timezone_abbreviation}</small>:<small role="status">{data===null?'Unavailable · check connection or retry later':'Connecting…'}</small>}
+function Metric({title,value,desc}:{title:string,value:string,desc:string}){return <div className="metric"><small>{title}</small><strong>{value}</strong><span>{desc}</span></div>}
+function Reports(){return <aside className="advisory"><b>Official flood information</b><span>Check the issuing agency for current warnings. This research map cannot establish safety or flooded areas.</span><Link href={pakistan}>Pakistan FFD</Link><Link href={india}>India CWC</Link></aside>}
+
+function App(){
+ const [place,pick]=useState<Place>(places[0]),[sel,choose]=useState(geo.sites.findIndex(s=>s.name==='Lahore')),[tab,setTab]=useState(0)
+ const [clock,tick]=useState(0),[night,theme]=useState(false),[chat,ask]=useState(false)
+ const [query,search]=useState(''),[offline,setOffline]=useState(!navigator.onLine)
+ useEffect(()=>{
+  const update=()=>{setOffline(!navigator.onLine);tick(v=>v+1)}
+  const interval=setInterval(update,15*60000)
+  window.addEventListener('online',update);window.addEventListener('offline',update)
+  return ()=>{clearInterval(interval);window.removeEventListener('online',update);window.removeEventListener('offline',update)}
+ },[])
+ const site=geo.sites[sel]
+ const weather=useSeries(wx(place),15,clock), air=useSeries(aq(place),60,clock)
+ const resp=useSeries(river(site),180,clock)
+ const discharge=resp&&Math.abs(resp.latitude-site.grid[0])<.001&&Math.abs(resp.longitude-site.grid[1])<.001&&resp.daily?.time?.[0]===new Date().toISOString().slice(0,10)?resp.daily:null
+ const w=weather?.current,a=air?.current
+ const day=weather?.daily
+ function riverSelect(i:number){choose(i);setTab(1)}
+ function pickPlace(p:Place){pick(p);setTab(0);search('')}
+ const matches=places.filter(p=>(p.name+' '+p.country).toLowerCase().includes(query.trim().toLowerCase()))
+ function answer(intent:string,q:string){
+  const missing='I cannot verify this reading. Check the selected point and time or try again later.'
+  const context=place.name+' ('+place.lat+', '+place.lon+')'
+  const stamp=weather?.current?.time.replace('T',' ')+' '+weather?.timezone_abbreviation
+  if(intent==='official')return ['I cannot confirm safety or issue a warning. Check Pakistan FFD or India CWC for official information.',pakistan]
+  if(intent==='history')return ['Lahore, 1–3 July 2024. The Hive archive total was 5.3 mm across three days.',archive]
+  if(places.some(p=>p.name!==place.name&&q.toLowerCase().includes(p.name.toLowerCase()))||/\b(in|near|at|for) [a-z]{3,}/i.test(q)&&!q.toLowerCase().includes(place.name.toLowerCase())&&!/the |yesterday|today/i.test(q))return ['Choose the requested location on the map first. The active weather location is '+context+'.','']
+  if(intent==='help')return ['Ask about rainfall, air quality or temperature at the selected map point. River questions use the separate river selection.','']
+  if(intent==='source')return ['Weather and air quality are Open-Meteo model estimates. Discharge comes from GloFAS. The July archive total was checked against Hive.','https://open-meteo.com/']
+  if(intent==='threshold')return ['The Lahore research study calls a day unusual when modelled flow exceeds the monthly 95th percentile from 2015–2022. This threshold applies to that study grid only.',study.source]
+  if(offline)return [missing,'']
+  if(intent==='flow')return [Number.isFinite(discharge?.river_discharge?.[0])?site.name+' grid, '+discharge.time[0]+' UTC. Modelled discharge '+fmt(discharge.river_discharge[0],' m³/s')+'. This is not a gauge reading.':missing,river(site)]
+  if(intent==='quality')return [Number.isFinite(a?.pm2_5)?context+' at '+a?.time+' '+air.timezone_abbreviation+' · PM2.5 '+fmt(a.pm2_5,' µg/m³')+', PM10 '+fmt(a.pm10,' µg/m³')+', US AQI '+fmt(a.us_aqi):missing,aq(place)]
+  if(intent==='temp')return [Number.isFinite(w?.temperature_2m)?context+' at '+stamp+' · '+fmt(w.temperature_2m,' °C'):missing,wx(place)]
+  if(intent==='rain'||intent==='compare'){
+   if(/72/.test(q))return [Number.isFinite(rain72(weather))?context+' · '+fmt(rain72(weather),' mm')+' in the 72 completed hours ending near '+stamp:missing,wx(place)]
+   const x=day?.precipitation_sum[2],y=day?.precipitation_sum[1]
+   return [Number.isFinite(x)&&Number.isFinite(y)?context+' · '+day.time[2]+': '+fmt(x,' mm')+'. '+day.time[1]+': '+fmt(y,' mm')+'. Difference '+fmt(x-y,' mm')+'.':missing,wx(place)]
+  }
+  return ['I could not match that question. Try one of the suggested questions or select another location.','']
+ }
+ return <div className={night?'app dark':'app'}>
+ <header><div className="head"><div className="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="12" fill="#087469"/><path d="M7 25 Q14 9 20 20 T33 15 M9 31 Q15 21 20 27 T31 25" stroke="#bcffe1" fill="none" strokeWidth="3" strokeLinecap="round"/><circle cx="16" cy="10" r="3" fill="#ffda80"/></svg>AirSential <span>AI</span></div>
+ <nav>{tabs.map((t,i)=><button aria-pressed={tab===i} key={t} onClick={()=>setTab(i)}>{t}</button>)}</nav>
+ <button className="theme" aria-label="Toggle theme" onClick={()=>theme(!night)}>{night?'☼':'◐'}</button>
+ <button className="primary" onClick={()=>ask(!chat)}>✦ Ask AirSential</button></div></header>
+ <main>
+ {offline&&<aside role="alert">Offline · Current data unavailable. Any displayed numbers are from the previous connection.</aside>}
+ {tab<2?<><div className="title"><div><small>{tab===0?'WEATHER & AIR QUALITY':'DAILY DISCHARGE  /  UTC'}</small><h1>{tab===0?place.name:site.river+' · '+site.name}</h1>
+ <span>{tab===0?place.country+'   /   '+place.lat.toFixed(3)+'° N, '+place.lon.toFixed(3)+'° E':'Model grid near the river · No station or inundation estimate'}</span></div>
+ {tab===0?<div className="search"><input type="search" placeholder="Search city or region" aria-label="Search city" value={query} onChange={e=>search(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&matches[0])pickPlace(matches[0]);if(e.key==='Escape')search('')}}/>
+ {query&&<div className="matches">{matches.slice(0,8).map(p=><button key={p.name} onClick={()=>pickPlace(p)}>{p.name} · {p.country}</button>)}{!matches.length&&<span>Choose a point on the map.</span>}</div>}</div>:<select aria-label="River location" value={sel} onChange={e=>choose(+e.target.value)}>{geo.sites.map((s,i)=><option key={s.name} value={i}>{s.river} · {s.name}</option>)}</select>}
+ </div>
+ <div className="grid"><Atlas place={place} pick={pickPlace} showRiver={riverSelect} site={tab===1?sel:-1}/>
+ {tab===0?<article className="report"><div className="sub"><h2>Current estimates</h2><Message data={weather}/></div>
+ <div className="metrics"><Metric title="Temperature" value={fmt(w?.temperature_2m,'°C')} desc={'Humidity '+fmt(w?.relative_humidity_2m,'%')}/><Metric title="Last 72 hours" value={fmt(rain72(weather),' mm')} desc={'Wind '+fmt(w?.wind_speed_10m,' km/h')}/></div>
+ <div className="sub"><h2>Air quality</h2><Message data={air}/></div><div className="metrics"><Metric title="US AQI" value={fmt(a?.us_aqi)} desc="Model estimate"/><Metric title="PM2.5 · µg/m³" value={fmt(a?.pm2_5)} desc={'PM10 '+fmt(a?.pm10,' µg/m³')}/></div>
+ <div className="links"><Link href={wx(place)}>Weather data</Link><Link href={aq(place)}>Air data</Link></div></article>:
+ <article className="report"><h2>Three-day flow forecast</h2><p>GloFAS · daily means in m³/s</p>
+ {discharge?discharge.time.map((d:string,i:number)=><p className="flow" key={d}>{dname(d)} <b>{fmt(discharge.river_discharge[i],' m³/s')}</b></p>):<p>{resp===undefined?'Loading flow data…':'No verified current response for this grid.'}</p>}
+ <p>Grid centre {site.distance} km from the mapped {site.river} centreline. The nearest mapped river can differ from the model channel.</p>
+ <div className="links"><Link href={river(site)}>GloFAS data</Link><Link href={geo.source}>Natural Earth</Link></div></article>}
+ </div>
+ {tab===0&&<article className="weekly"><div className="sub"><h2>Seven-day outlook</h2><span>High / low · total rain</span></div><div className="days">
+ {day?day.time.slice(3).map((date:string,i:number)=><div key={date}><small>{i===0?'Today':dname(date)}</small><strong>{fmt(day.temperature_2m_max[i+3],'°')} / {fmt(day.temperature_2m_min[i+3],'°')}</strong><span>{fmt(day.precipitation_sum[i+3],' mm')}</span></div>):<Message data={weather}/>}</div></article>}
+ {tab===1&&<article><h2>Available grid points</h2><div className="chips">{geo.sites.map((s,i)=><button aria-pressed={i===sel} key={s.name} onClick={()=>choose(i)}>{s.river} · {s.name}</button>)}</div></article>}
+ </>:<Research model={tab===2}/>}
+ <Reports/><footer>AirSential AI · DS422 research prototype <Link href="https://open-meteo.com/">Open-Meteo · CC BY 4.0</Link> <Link href="https://www.globalfloods.eu/">GloFAS</Link></footer>
+ </main>
+ {chat&&<Chat key={place.name+place.lat+','+place.lon+sel} context={place.name+' · '+site.name+' flow grid'} close={()=>ask(false)} answer={answer}/>}
+ </div>
+}
+
+function Research({model}:{model:boolean}){
+ const [year,set]=useState<'2023'|'2024'>('2024')
+ const test=study[year],a=test.model,b=test.baseline
+ const [n,advance]=useState(3)
+ return model?<><small>GRID STUDY · 31.625° N, 74.275° E</small><h1>Forecast performance</h1>
+ <p>This experiment predicts next-day modelled flow at one grid near Lahore. It cannot establish real flood occurrence.</p>
+ <div className="chips"><button aria-pressed={year==='2023'} onClick={()=>set('2023')}>2023 validation</button><button aria-pressed={year==='2024'} onClick={()=>set('2024')}>2024 test</button></div>
+ <article><div className="sub"><h2>How close was the forecast?</h2><Link href={study.source}>Daily history</Link></div>
+ <p>{study.valid.toLocaleString()} daily values · 2015–2022 training · {test.days} days evaluated</p>
+ <div className="scroll"><table><thead><tr><th>Method</th><th>MAE (m³/s)</th><th>RMSE (m³/s)</th><th>R²</th></tr></thead><tbody>
+ <tr><td>Linear regression</td><td>{a.mae}</td><td>{a.rmse}</td><td>{a.r2}</td></tr><tr><td>Yesterday’s flow</td><td>{b.mae}</td><td>{b.rmse}</td><td>{b.r2}</td></tr></tbody></table></div>
+ <p>Lower mean absolute error (MAE) is better. {b.mae<a.mae?'Repeating yesterday’s value was closer on average.':'Linear regression was closer on average.'}</p>
+ </article>
+ <article><h2>Did the SVM catch unusual days?</h2><p>A high-flow day exceeds this grid’s monthly 95th percentile from the training years. Only {a.tp+a.fn} days met that definition in {year}.</p>
+ <div className="metrics"><Metric title="Detected" value={a.tp+' of '+(a.tp+a.fn)} desc={a.fn+' missed · '+a.fp+' false alarms'}/><Metric title="F1 score" value={String(a.f1)} desc={'Persistence baseline '+b.f1}/></div>
+ <p>Precision {fmt(100*a.precision,'%')} · Recall {fmt(100*a.recall,'%')} · Accuracy {fmt(a.accuracy*100,'%')}. Most days were ordinary, so accuracy alone can be misleading.</p>
+ </article></>:<><small>HISTORICAL REPLAY · CLOUD TEST</small><h1>From rain to records</h1>
+ <article><div className="sub"><h2>Lahore · 1–3 July 2024</h2><Link href={archive}>Archive</Link></div>
+ <p>One duplicate entered the stream. The final Hive total counts each day once.</p>
+ <div className="bars">{[.9,1.2,3.2].map((mm,i)=><div key={i}>July {i+1}<i style={{width:(mm*20)+'%',opacity:n>i?1:.12}}/><b>{n>i?mm+' mm':'—'}</b></div>)}</div>
+ <label>Replay through July {n} <input type="range" min="1" max="3" value={n} onChange={e=>advance(+e.target.value)}/></label>
+ <h2>Cumulative rainfall · {[.9,2.1,5.3][n-1]} mm</h2></article>
+ <article><h2>Saved integration results</h2><p>13 December 2026 · One temporary runner. These figures describe the completed test.</p>
+ <div className="metrics"><Metric title="Kafka" value="4 events" desc="Offsets 0 to 3"/><Metric title="Spark" value="3 days" desc="Duplicate removed"/><Metric title="HDFS" value="1 node" desc="DataNode restart verified"/><Metric title="Hive" value="5.3 mm" desc="Matched independent sum"/></div></article></>
+}
+function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:string,q:string)=>string[]}){
+ const [messages,add]=useState<string[][]>([]),[draft,edit]=useState(''),[busy,wait]=useState(false)
+ async function submit(q:string){
+  if(!q.trim()||busy)return
+  edit('');wait(true)
+  try{
+   const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q}),signal:AbortSignal.timeout(9000)})
+   if(!r.ok)throw Error()
+   const intent=(await r.json()).intent
+   add(m=>[[q,...answer(intent,q)],...m].slice(0,10))
+  }catch{add(m=>[[q,'Assistant unavailable. Check the dashboard and official sources directly.',''],...m])}
+  finally{wait(false)}
+ }
+ return <section className="chat" aria-label="Ask AirSential">
+ <div className="sub"><h2>✦ Ask AirSential</h2><button onClick={close} aria-label="Close assistant">✕</button></div>
+ <small>{context}</small><p>Answers use the selected locations. Choose another point on the map to change context.</p>
+ <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
+ <form onSubmit={e=>{e.preventDefault();submit(draft)}}><input aria-label="Question" placeholder="Ask about this point" maxLength={200} value={draft} onChange={e=>edit(e.target.value)}/><button className="primary" disabled={busy}>{busy?'…':'Send'}</button></form>
+ <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p>{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>
+ {messages.length>0&&<button onClick={()=>add([])}>Clear chat</button>}<Reports/>
+ </section>
+}
+createRoot(document.getElementById('root')!).render(<App/>)

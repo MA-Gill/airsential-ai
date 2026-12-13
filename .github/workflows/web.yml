@@ -1,0 +1,33 @@
+name: Browser and assistant checks
+on:
+  push:
+    branches: [codex/cloud-dashboard, main]
+    paths: ['web/**','.github/workflows/web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-fund
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install chromium --only-shell
+      - run: node test/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-captures
+          path: web/*.png
+          retention-days: 7
