@@ -7,11 +7,11 @@ export PATH="$JAVA_HOME/bin:$PATH"
 trap 'docker rm -f as-kafka as-hive >/dev/null 2>&1 || true' EXIT
 docker pull apache/hive:4.0.1 > /tmp/hive-pull.log & hp=$!
 docker pull apache/kafka:3.9.1 > /tmp/kafka-pull.log & kp=$!
-python -m pip install -q --no-cache-dir pyspark==3.5.5 kafka-python==2.2.15
+python -m pip install -q --no-cache-dir scikit-learn==1.6.1 pyspark==3.5.5 kafka-python==2.2.15
 wait "$kp"
 docker run -d --name as-kafka -p 127.0.0.1:9092:9092 apache/kafka:3.9.1
 wait "$hp"
-docker run -d --name as-hive --network host -e HADOOP_LOG_DIR=/tmp -e HADOOP_PID_DIR=/tmp -e HADOOP_HEAPSIZE_MAX=384m --entrypoint /bin/bash apache/hive:4.0.1 -c 'sleep 1200'
+docker run -d --init --name as-hive --network host -e HADOOP_LOG_DIR=/tmp -e HADOOP_PID_DIR=/tmp -e HADOOP_HEAPSIZE_MAX=384m --entrypoint /bin/bash apache/hive:4.0.1 -c 'sleep 1200'
 cat >/tmp/as-hdfs.xml <<'XML'
 <configuration>
 <property><name>dfs.replication</name><value>1</value></property>
@@ -38,11 +38,25 @@ done
 hdfs dfsadmin -report
 hdfs dfs -mkdir -p /airsential /tmp /user/hive/warehouse
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic rainfall-test --partitions 1 --replication-factor 1
-spark-submit --master 'local[2]' --driver-memory 1g --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --repositories https://repo.maven.apache.org/maven2 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5 integration/replay.py
+spark-submit --master 'local[2]' --driver-memory 1g --conf spark.hadoop.dfs.replication=1 --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --repositories https://repo.maven.apache.org/maven2 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5 integration/replay.py
 hdfs dfs -ls /airsential
+datanode_pid() {
+  docker top as-hive -eo pid,args | awk '/org[.]apache[.]hadoop[.]hdfs[.]server[.]datanode[.]DataNode/ { print $1 }'
+}
+old=$(datanode_pid)
 hdfs --daemon stop datanode
+test -n "$old"
+if [[ -n "$(datanode_pid)" ]]; then
+  echo "Original DataNode still present"
+  exit 1
+fi
 hdfs --daemon start datanode
 sleep 5
+new=$(datanode_pid)
+test -n "$new"
+test "$new" != "$old"
+echo "DataNode restarted from PID $old to $new"
+hdfs dfsadmin -report | grep 'Live datanodes (1)'
 hdfs dfs -ls /airsential/gold
 docker exec -w /tmp as-hive /opt/hive/bin/schematool -dbType derby -initSchema > /tmp/schema.log 2>&1 || { tail -45 /tmp/schema.log; exit 1; }
 docker exec -d -w /tmp as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
@@ -59,7 +73,8 @@ SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore' AND `day`='2024-07-0
 SELECT site,n_days,total_mm FROM rain_gold;
 SQL
 docker cp /tmp/as.sql as-hive:/tmp/as.sql
-docker exec -w /tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
+docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
+python assistant/archive_check.py hive.csv
 python - <<'PY'
 from pathlib import Path
 import os
@@ -67,7 +82,7 @@ rows = Path("hive.csv").read_text().splitlines()
 expected = float(Path("expected.txt").read_text())
 assert any(r.startswith("Lahore,2024-07-02,") for r in rows), rows
 assert any(r.startswith("Lahore,3,") and abs(float(r.split(",")[-1])-expected)<.001 for r in rows), rows
-report = f"### Integration passed\n\nHistorical replay of Open-Meteo rainfall, Lahore, July 1–3 2024. Kafka accepted 4 messages. Spark recovered its checkpoint and retained 3 distinct days. HDFS served data after DataNode restart. HiveServer2 returned **{expected} mm**, matching the independent sum.\n"
+report = f"### Integration passed\n\nHistorical replay of Open-Meteo rainfall, Lahore, July 1–3 2024. Kafka accepted 4 messages. Spark recovered its checkpoint and retained 3 distinct days. HDFS served data after DataNode restart. HiveServer2 returned **{expected} mm**, matching the independent sum. The prototype assistant passed 10 checks on this one archive slice.\n"
 print(report)
 with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report)
 PY
