@@ -2,7 +2,9 @@
 
 [![Cloud integration](https://github.com/MA-Gill/airsential-ai/actions/workflows/cloud-test.yml/badge.svg)](https://github.com/MA-Gill/airsential-ai/actions/workflows/cloud-test.yml)
 
-A DS422 environmental analytics project for Pakistan and northern India. This repository starts with an executable cloud integration test. The full application, trained models and public deployment are separate milestones. The [cloud-only Codex brief](CLOUD_BRIEF.md) supersedes earlier instructions for running services on Windows.
+A DS422 environmental analytics project for Pakistan and northern India. See [current progress](PROGRESS.md) for the dashboard, ML study, tested features and remaining work. The [cloud-only Codex brief](CLOUD_BRIEF.md) supersedes earlier instructions for Windows services.
+
+[Architecture, five-minute demo and 30 viva answers](course/guide.md) · [Classroom notebook](course/classroom.ipynb)
 
 ## Run the check from a browser
 
@@ -26,7 +28,7 @@ The browser sample contained 0.9, 1.2 and 3.2 mm, giving **5.3 mm** in total. A 
 
 ## Cloud design
 
-Use a private, on-demand Codespace for development, training and an interactive demonstration, subject to remaining free quota. Save reproducible code and approved, compact outputs here. The planned Vercel dashboard and question answering service will use those outputs and current provider data. Stop development resources after the session. A public map should never depend on an active development machine.
+Use a private, on-demand Codespace for development, training and an interactive demonstration, subject to remaining free quota. Save reproducible code and approved, compact outputs here. The dashboard and question answering service use those outputs and current provider data. Stop development resources after the session. A public map should never depend on an active development machine.
 
 ## Source
 
