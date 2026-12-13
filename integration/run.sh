@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Disposable integration test on an isolated GitHub-hosted runner only.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
+export JAVA_HOME="$JAVA_HOME_17_X64" HADOOP_USER_NAME=hive SPARK_LOCAL_IP=127.0.0.1
+export PATH="$JAVA_HOME/bin:$PATH"
+trap 'docker rm -f as-kafka as-hive >/dev/null 2>&1 || true' EXIT
+docker pull apache/hive:4.0.1 > /tmp/hive-pull.log & hp=$!
+docker pull apache/kafka:3.9.1 > /tmp/kafka-pull.log & kp=$!
+python -m pip install -q --no-cache-dir pyspark==3.5.5 kafka-python==2.2.15
+wait "$kp"
+docker run -d --name as-kafka -p 127.0.0.1:9092:9092 apache/kafka:3.9.1
+wait "$hp"
+docker run -d --name as-hive --network host -e HADOOP_LOG_DIR=/tmp -e HADOOP_PID_DIR=/tmp -e HADOOP_HEAPSIZE_MAX=384m --entrypoint /bin/bash apache/hive:4.0.1 -c 'sleep 1200'
+cat >/tmp/as-hdfs.xml <<'XML'
+<configuration>
+<property><name>dfs.replication</name><value>1</value></property>
+<property><name>dfs.namenode.name.dir</name><value>file:///tmp/as-namenode</value></property>
+<property><name>dfs.datanode.data.dir</name><value>file:///tmp/as-datanode</value></property>
+<property><name>dfs.datanode.hostname</name><value>localhost</value></property>
+<property><name>dfs.namenode.safemode.extension</name><value>0</value></property>
+<property><name>dfs.namenode.datanode.registration.ip-hostname-check</name><value>false</value></property>
+</configuration>
+XML
+echo '<configuration><property><name>fs.defaultFS</name><value>hdfs://127.0.0.1:9000</value></property></configuration>' >/tmp/as-core.xml
+for name in hdfs core; do
+  docker cp "/tmp/as-$name.xml" "as-hive:/opt/hadoop/etc/hadoop/$name-site.xml"
+done
+hdfs() { docker exec as-hive /opt/hadoop/bin/hdfs "$@"; }
+# Format ONLY the fresh, unmounted disposable container created above.
+hdfs namenode -format -nonInteractive >/tmp/format.log 2>&1 || { tail -40 /tmp/format.log; exit 1; }
+hdfs --daemon start namenode
+hdfs --daemon start datanode
+for i in {1..12}; do
+  if hdfs dfsadmin -report 2>/dev/null | grep 'Live datanodes (1)'; then break; fi
+  sleep 2
+done
+hdfs dfsadmin -report
+hdfs dfs -mkdir -p /airsential /tmp /user/hive/warehouse
+docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic rainfall-test --partitions 1 --replication-factor 1
+spark-submit --master 'local[2]' --driver-memory 1g --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --repositories https://repo.maven.apache.org/maven2 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5 integration/replay.py
+hdfs dfs -ls /airsential
+hdfs --daemon stop datanode
+hdfs --daemon start datanode
+sleep 5
+hdfs dfs -ls /airsential/gold
+docker exec -w /tmp as-hive /opt/hive/bin/schematool -dbType derby -initSchema > /tmp/schema.log 2>&1 || { tail -45 /tmp/schema.log; exit 1; }
+docker exec -d -w /tmp as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
+for i in {1..50}; do
+  if nc -z 127.0.0.1 10000; then break; fi
+  sleep 2
+done
+nc -z 127.0.0.1 10000 || { docker exec as-hive tail -70 /tmp/hs.log; exit 1; }
+cat >/tmp/as.sql <<'SQL'
+CREATE EXTERNAL TABLE IF NOT EXISTS rain_silver (site STRING, `day` STRING, mm DOUBLE, event_id STRING) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/silver';
+CREATE EXTERNAL TABLE IF NOT EXISTS rain_gold (site STRING, n_days BIGINT, total_mm DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/gold';
+SHOW TABLES;
+SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore' AND `day`='2024-07-02';
+SELECT site,n_days,total_mm FROM rain_gold;
+SQL
+docker cp /tmp/as.sql as-hive:/tmp/as.sql
+docker exec -w /tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
+python - <<'PY'
+from pathlib import Path
+import os
+rows = Path("hive.csv").read_text().splitlines()
+expected = float(Path("expected.txt").read_text())
+assert any(r.startswith("Lahore,2024-07-02,") for r in rows), rows
+assert any(r.startswith("Lahore,3,") and abs(float(r.split(",")[-1])-expected)<.001 for r in rows), rows
+report = f"### Integration passed\n\nHistorical replay of Open-Meteo rainfall, Lahore, July 1–3 2024. Kafka accepted 4 messages. Spark recovered its checkpoint and retained 3 distinct days. HDFS served data after DataNode restart. HiveServer2 returned **{expected} mm**, matching the independent sum.\n"
+print(report)
+with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report)
+PY
