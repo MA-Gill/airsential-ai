@@ -3,12 +3,13 @@ import {createRoot} from 'react-dom/client'
 import {places,Place,fmt,wx,aq,river,read,rain72} from './data'
 import {Atlas} from './Atlas'
 import geo from './geo.json'
+import replay from './replay.json'
 import study from './study.json'
 import './style.css'
 
 const pakistan='https://ffd.pmd.gov.pk/river-state'
 const india='https://ffs.india-water.gov.in/'
-const archive='https://archive-api.open-meteo.com/v1/archive?latitude=31.55&longitude=74.34&start_date=2024-07-01&end_date=2024-07-03&daily=precipitation_sum&timezone=Asia%2FKarachi'
+const archive=replay.source
 const tabs=['Overview','River flow','Study','Pipeline']
 
 const dname=(d:string)=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})
@@ -50,7 +51,7 @@ function App(){
   const context=place.name+' ('+place.lat+', '+place.lon+')'
   const stamp=weather?.current?.time.replace('T',' ')+' '+weather?.timezone_abbreviation
   if(intent==='official')return ['I cannot confirm safety or issue a warning. Check Pakistan FFD or India CWC for official information.',pakistan]
-  if(intent==='history')return ['Lahore, 1–3 July 2024. The Hive archive total was 5.3 mm across three days.',archive]
+  if(intent==='history')return ['Lahore, 1–3 July 2024. The Hive archive total was '+replay.total+' mm across three days.',archive]
   if(places.some(p=>p.name!==place.name&&q.toLowerCase().includes(p.name.toLowerCase()))||/\b(in|near|at|for) [a-z]{3,}/i.test(q)&&!q.toLowerCase().includes(place.name.toLowerCase())&&!/the |yesterday|today/i.test(q))return ['Choose the requested location on the map first. The active weather location is '+context+'.','']
   if(intent==='help')return ['Ask about rainfall, air quality or temperature at the selected map point. River questions use the separate river selection.','']
   if(intent==='source')return ['Weather and air quality are Open-Meteo model estimates. Discharge comes from GloFAS. The July archive total was checked against Hive.','https://open-meteo.com/']
@@ -117,11 +118,11 @@ function Research({model}:{model:boolean}){
  </article></>:<><small>HISTORICAL REPLAY · CLOUD TEST</small><h1>From rain to records</h1>
  <article><div className="sub"><h2>Lahore · 1–3 July 2024</h2><Link href={archive}>Archive</Link></div>
  <p>One duplicate entered the stream. The final Hive total counts each day once.</p>
- <div className="bars">{[.9,1.2,3.2].map((mm,i)=><div key={i}>July {i+1}<i style={{width:(mm*20)+'%',opacity:n>i?1:.12}}/><b>{n>i?mm+' mm':'—'}</b></div>)}</div>
+ <div className="bars">{replay.mm.map((mm,i)=><div key={i}>July {i+1}<i style={{width:(mm*20)+'%',opacity:n>i?1:.12}}/><b>{n>i?mm+' mm':'—'}</b></div>)}</div>
  <label>Replay through July {n} <input type="range" min="1" max="3" value={n} onChange={e=>advance(+e.target.value)}/></label>
- <h2>Cumulative rainfall · {[.9,2.1,5.3][n-1]} mm</h2></article>
+ <h2>Cumulative rainfall · {fmt(replay.mm.slice(0,n).reduce((a,b)=>a+b,0))} mm</h2></article>
  <article><h2>Saved integration results</h2><p>13 December 2026 · One temporary runner. These figures describe the completed test.</p>
- <div className="metrics"><Metric title="Kafka" value="4 events" desc="Offsets 0 to 3"/><Metric title="Spark" value="3 days" desc="Duplicate removed"/><Metric title="HDFS" value="1 node" desc="DataNode restart verified"/><Metric title="Hive" value="5.3 mm" desc="Matched independent sum"/></div></article></>
+ <div className="metrics"><Metric title="Kafka" value="4 events" desc="Offsets 0 to 3"/><Metric title="Spark" value="3 days" desc="Duplicate removed"/><Metric title="HDFS" value="1 node" desc="DataNode restart verified"/><Metric title="Hive" value={replay.total+' mm'} desc="Matched independent sum"/></div></article></>
 }
 function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:string,q:string)=>string[]}){
  const [messages,add]=useState<string[][]>([]),[draft,edit]=useState(''),[busy,wait]=useState(false)

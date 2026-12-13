@@ -1,0 +1,17 @@
+{
+  "site": "Lahore",
+  "days": [
+    "2024-07-01",
+    "2024-07-02",
+    "2024-07-03"
+  ],
+  "mm": [
+    0.9,
+    1.2,
+    3.2
+  ],
+  "total": 5.3,
+  "source": "https://archive-api.open-meteo.com/v1/archive?latitude=31.55&longitude=74.34&start_date=2024-07-01&end_date=2024-07-03&daily=precipitation_sum&timezone=Asia%2FKarachi",
+  "table": "rain_gold",
+  "run": "49076865131"
+}
