@@ -22,9 +22,18 @@ function features(text){
  return map
 }
 const training=Object.entries(examples).flatMap(([intent,xs])=>xs.map(t=>[intent,features(t)]))
-export function classify(text){
+export function classify(text,previous=""){
  if(/safety|danger|warning|alert|unsafe|safe|flood|evacua|emergency|sailab|selab|mehfooz|سیلاب|محفوظ|خطر|انتباہ/i.test(text))return 'official'
  if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
+ if(/\b(which day|wettest|highest day|sab se zyada)\b|سب سے زیادہ/i.test(text))return previous==='history'||previous==='peak'?'peak':'clarify'
+ if(/\b(that|it|same|those)\b/i.test(text)&&/\b(compare|difference|previous|before)\b/i.test(text)){
+   if(previous==='history'||previous==='peak')return 'historyCompare'
+   if(!['rain','compare'].includes(previous))return 'clarify'
+   return 'compare'
+ }
+ if(/\b(last complete day|last full day)\b/i.test(text)&&/rain/i.test(text))return 'rain'
+ if(/\b(tomorrow|next week|next month|last week)\b/i.test(text))return 'unknown'
+ if(/\bwhy\b/i.test(text)&&/flagged/i.test(text))return 'threshold'
  const f=features(text)
  let best=0.35, result='unknown'
  for(const [label,v] of training){
@@ -39,5 +48,5 @@ export default function handler(req,res){
  if(req.method!=='POST')return res.status(405).end()
  const text=req.body?.text
  if(typeof text!=='string'||!text.trim()||text.length>200)return res.status(400).end()
- return res.status(200).json({intent:classify(text)})
+ return res.status(200).json({intent:classify(text,req.body?.previous)})
 }

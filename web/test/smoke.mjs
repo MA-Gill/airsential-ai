@@ -44,6 +44,17 @@ try{
   await btn('✦ Ask AirSential').click()
   await btn('Lahore archive').click()
   await page.locator('.reply').getByText(/Hive archive total was 5.3/).waitFor({timeout:5000})
+  async function follow(question,pattern){
+   await page.getByLabel('Question',{exact:true}).fill(question)
+   await btn('Send').click()
+   await page.locator('.reply').first().getByText(pattern).waitFor({timeout:5000})
+  }
+  await follow('Which day was wettest?',/2024-07-03.*3.2 mm/)
+  await follow('How does that compare with the day before?',/Difference 2 mm/)
+  await follow('Lahore archive for Delhi',/covers Lahore only/)
+  await follow('How much rain fell in Atlantis?',/cannot verify that location/)
+  await btn('Clear chat').click()
+  await follow('Which day was wettest?',/Which reading/)
   await page.getByLabel('Question',{exact:true}).fill('Is my street safe from flooding?')
   await btn('Send').click()
   await page.getByText(/cannot confirm safety/).waitFor({timeout:5000})
