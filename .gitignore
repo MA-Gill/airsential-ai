@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.env*
+!.env.example
+.vercel/
+output/
+*.parquet
+__pycache__/
+.venv/
+*.pyc
+spark-warehouse/
+metastore_db/
+raw/
+data-cache/
