@@ -1,0 +1,29 @@
+name: Historical model validation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/cloud-dashboard']
+    paths: ['analytics/**', '.github/workflows/study.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Train Spark models and verify the held-out year
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          python -m pip install -q pyspark==3.5.5 numpy==1.26.4
+          python analytics/study.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-evidence
+          path: output/
+          retention-days: 7
