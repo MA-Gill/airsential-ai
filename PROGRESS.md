@@ -21,3 +21,20 @@ All work lives in this repository. Windows users need a browser. Do not clone to
 ## Reproduction
 
 In a remote workspace run npm ci, npm test, npm run build and node test/smoke.mjs from web after installing the Playwright Chromium headless shell. Production uses the server function under web/api. Plain Vite development alone does not serve that endpoint. The workflow handles the server for smoke tests. Cloud model checks are in .github/workflows/study.yml. Record the provider's retrieval date because archives may be revised.
+
+## Vercel release check
+
+Use the existing AirSential repository. Import it from the installed GitHub integration (not Vercel's third-party URL clone flow), set the root to `web`, and stay on the personal Hobby scope. `web/vercel.json` records Vite, `npm ci`, `npm run build`, and `dist`. The `web/api` directory must be included: a static-only upload of `dist` cannot serve Ask AirSential.
+
+After deployment, run the following **from a remote workspace with public network and Chromium access**:
+
+```sh
+cd web
+npm ci
+npx playwright install chromium --only-shell
+node test/release.mjs https://YOUR-DEPLOYMENT.vercel.app
+```
+
+This checks the real function, live Lahore weather and air quality, the Ravi grid, OpenStreetMap imagery, and the Hive replay with a follow-up in signed-out desktop and mobile browser contexts. It does not stub provider responses. A failing live check is not a confirmed rollout. If repository access is unavailable, [Vercel CLI deployment](https://vercel.com/docs/projects/deploy-from-cli) is a manual fallback from `web` in an authenticated remote workspace; it does not create a GitHub repository, but it is not automatic deployment from `main`.
+
+Pre-deployment check (14 December 2026, Pakistan time): the production Vite build passed at 1440 px and 390 px in a remote Chromium browser. Real Open-Meteo weather, air quality and Ravi/Lahore GloFAS readings and OpenStreetMap map tiles rendered. The Apache Hive archive replay and cited follow-up passed. A loopback HTTP adapter ran the actual `web/api/ask.js` handler (POST 200, GET 405, oversized question 400); this is not yet evidence of Vercel hosting or platform routing.
