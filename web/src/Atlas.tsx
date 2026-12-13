@@ -36,6 +36,6 @@ export function Atlas({place,pick,site,showRiver}:{place:Place,pick:(s:Place)=>v
   selected.current=L.circleMarker([place.lat,place.lon],{radius:12,weight:4,color:'#fff',fillOpacity:1,fillColor:'#e35c34',interactive:false}).addTo(m)
   m.panTo([place.lat,place.lon],{animate:false})
  },[place])
- useEffect(()=>{const s=geo.sites[site];if(map.current&&s&&site>=0)map.current.panTo([s.lat,s.lon])},[site])
+ useEffect(()=>{const s=geo.sites[site];if(map.current){if(s&&site>=0)map.current.panTo([s.lat,s.lon]);else map.current.panTo([place.lat,place.lon])}},[site])
  return <div className="atlas"><div className="map" ref={host} aria-label="Select a weather point or river grid on the map"/><div className="legend">● Weather &nbsp; <b>≈</b> Flow grid &nbsp; <em>●</em> Selected</div>{error&&<small className="warn">Map tiles incomplete. Use the location menu.</small>}</div>
 }

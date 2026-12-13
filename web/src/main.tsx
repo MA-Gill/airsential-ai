@@ -10,7 +10,7 @@ const pakistan='https://ffd.pmd.gov.pk/river-state'
 const india='https://ffs.india-water.gov.in/'
 const archive='https://archive-api.open-meteo.com/v1/archive?latitude=31.55&longitude=74.34&start_date=2024-07-01&end_date=2024-07-03&daily=precipitation_sum&timezone=Asia%2FKarachi'
 const tabs=['Overview','River flow','Study','Pipeline']
-const zones=['Pakistan','India']
+
 const dname=(d:string)=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})
 function Link({href,children}:{href:string,children:React.ReactNode}){return <a href={href} target="_blank" rel="noreferrer">{children} ↗</a>}
 function useSeries(url:string,minutes:number,refresh:number){
@@ -39,9 +39,9 @@ function App(){
  const site=geo.sites[sel]
  const weather=useSeries(wx(place),15,clock), air=useSeries(aq(place),60,clock)
  const resp=useSeries(river(site),180,clock)
- const discharge=resp&&Math.abs(resp.latitude-site.grid[0])<.001&&Math.abs(resp.longitude-site.grid[1])<.001&&resp.daily?.time?.[0]===new Date().toISOString().slice(0,10)?resp.daily:null
- const w=weather?.current,a=air?.current
- const day=weather?.daily
+ const discharge=!offline&&resp&&Math.abs(resp.latitude-site.grid[0])<.001&&Math.abs(resp.longitude-site.grid[1])<.001&&resp.daily?.time?.[0]===new Date().toISOString().slice(0,10)?resp.daily:null
+ const w=offline?null:weather?.current,a=offline?null:air?.current
+ const day=offline?null:weather?.daily
  function riverSelect(i:number){choose(i);setTab(1)}
  function pickPlace(p:Place){pick(p);setTab(0);search('')}
  const matches=places.filter(p=>(p.name+' '+p.country).toLowerCase().includes(query.trim().toLowerCase()))
@@ -79,9 +79,9 @@ function App(){
  {query&&<div className="matches">{matches.slice(0,8).map(p=><button key={p.name} onClick={()=>pickPlace(p)}>{p.name} · {p.country}</button>)}{!matches.length&&<span>Choose a point on the map.</span>}</div>}</div>:<select aria-label="River location" value={sel} onChange={e=>choose(+e.target.value)}>{geo.sites.map((s,i)=><option key={s.name} value={i}>{s.river} · {s.name}</option>)}</select>}
  </div>
  <div className="grid"><Atlas place={place} pick={pickPlace} showRiver={riverSelect} site={tab===1?sel:-1}/>
- {tab===0?<article className="report"><div className="sub"><h2>Current estimates</h2><Message data={weather}/></div>
- <div className="metrics"><Metric title="Temperature" value={fmt(w?.temperature_2m,'°C')} desc={'Humidity '+fmt(w?.relative_humidity_2m,'%')}/><Metric title="Last 72 hours" value={fmt(rain72(weather),' mm')} desc={'Wind '+fmt(w?.wind_speed_10m,' km/h')}/></div>
- <div className="sub"><h2>Air quality</h2><Message data={air}/></div><div className="metrics"><Metric title="US AQI" value={fmt(a?.us_aqi)} desc="Model estimate"/><Metric title="PM2.5 · µg/m³" value={fmt(a?.pm2_5)} desc={'PM10 '+fmt(a?.pm10,' µg/m³')}/></div>
+ {tab===0?<article className="report"><div className="sub"><h2>Current estimates</h2><Message data={offline?null:weather}/></div>
+ <div className="metrics"><Metric title="Temperature" value={fmt(w?.temperature_2m,'°C')} desc={'Humidity '+fmt(w?.relative_humidity_2m,'%')}/><Metric title="Estimated rain · 72 h" value={fmt(offline?null:rain72(weather),' mm')} desc={'Wind '+fmt(w?.wind_speed_10m,' km/h')}/></div>
+ <div className="sub"><h2>Air quality</h2><Message data={offline?null:air}/></div><div className="metrics"><Metric title="US AQI" value={fmt(a?.us_aqi)} desc="Model estimate"/><Metric title="PM2.5 · µg/m³" value={fmt(a?.pm2_5)} desc={'PM10 '+fmt(a?.pm10,' µg/m³')}/></div>
  <div className="links"><Link href={wx(place)}>Weather data</Link><Link href={aq(place)}>Air data</Link></div></article>:
  <article className="report"><h2>Three-day flow forecast</h2><p>GloFAS · daily means in m³/s</p>
  {discharge?discharge.time.map((d:string,i:number)=><p className="flow" key={d}>{dname(d)} <b>{fmt(discharge.river_discharge[i],' m³/s')}</b></p>):<p>{resp===undefined?'Loading flow data…':'No verified current response for this grid.'}</p>}
