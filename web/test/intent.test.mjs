@@ -26,3 +26,18 @@ test('Separate question and follow-up checks',()=>{
  console.log('Intent checks',check.length-failures.length,'of',check.length)
  assert.deepEqual(failures,[])
 })
+
+
+test('Explicit dates and unsupported periods never fall back to yesterday',()=>{
+ for(const q of [
+  'How much rain fell on 2025-08-12?', 'Rainfall on 12/08/2025?',
+  'Rainfall on July 2, 2024?', 'Rainfall in August 2024?',
+  'Rainfall on ۲۰۲۵-۰۸-۱۲?', 'کتنی بارش ہوئی ۲۰۲۵ میں؟',
+  'How much rain fell today?', 'Aaj barish kitni hui?',
+  'Rainfall over the last 48 hours?', 'Rainfall over the last 3 days?'
+ ]) assert.equal(classify(q),'unsupportedTime',q)
+ assert.equal(classify('Lahore archive July 2024'),'history')
+ assert.equal(classify('Rainfall over 72 hours'),'rain')
+ assert.equal(classify('What is the PM2.5?'),'quality')
+ assert.equal(classify('May I see the PM2.5?'),'quality')
+})

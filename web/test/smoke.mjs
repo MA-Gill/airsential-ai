@@ -53,6 +53,7 @@ try{
   await follow('How does that compare with the day before?',/Difference 2 mm/)
   await follow('Lahore archive for Delhi',/covers Lahore only/)
   await follow('How much rain fell in Atlantis?',/cannot verify that location/)
+  await follow('Rainfall on 12/08/2025?',/cannot verify that date or time range/)
   await btn('Clear chat').click()
   await follow('Which day was wettest?',/Which reading/)
   await page.getByLabel('Question',{exact:true}).fill('Is my street safe from flooding?')

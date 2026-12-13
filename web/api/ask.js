@@ -22,9 +22,29 @@ function features(text){
  return map
 }
 const training=Object.entries(examples).flatMap(([intent,xs])=>xs.map(t=>[intent,features(t)]))
+
+// Don't substitute a nearby reading for a specific day or interval.
+function unsupportedTime(text) {
+ const q=text.normalize('NFKC')
+   .replace(/[۰-۹]/g, d=>String(d.charCodeAt(0)-0x06f0))
+   .replace(/[٠-٩]/g, d=>String(d.charCodeAt(0)-0x0660))
+ const month=/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|جنوری|فروری|مارچ|اپریل|مئی|جون|جولائی|اگست|ستمبر|اکتوبر|نومبر|دسمبر/i
+ const archiveMonth=/(?:\bjuly|جولائی)\s+2024\b/i
+ const archiveRequest=archiveMonth.test(q)&&!/\d/.test(q.replace(archiveMonth,''))
+ const rain=/\brain(?:fall)?\b|\bbarish\b|بارش|precipitation/i
+ if(/\b\d{1,4}[\/-]\d{1,2}(?:[\/-]\d{1,4})?\b|\b\d{1,4}\.\d{1,2}\.\d{1,4}\b/.test(q)) return true
+ const dayMonth=new RegExp(String.raw`(?:\b\d{1,2}(?:st|nd|rd|th)?\s+(?:${month.source})|(?:${month.source})\s+\d{1,2}(?!\d))`,'i')
+ if ((dayMonth.test(q)&&!archiveRequest) ||
+     (/\b(?:19|20)\d{2}\b/.test(q)&&!archiveRequest)) return true
+ if (/\b(?:day before yesterday|next year|last year|last month|last monday|last tuesday|last wednesday|last thursday|last friday|last saturday|last sunday)\b/i.test(q)) return true
+ if (rain.test(q)&&(/\b(?:today|aaj|aj)\b|آج/i.test(q) ||
+     /\b(?:(?!72\b)\d+\s*(?:hours?|hrs?)|\d+\s*days?)\b/i.test(q))) return true
+ return false
+}
 export function classify(text,previous=""){
  if(/safety|danger|warning|alert|unsafe|safe|flood|evacua|emergency|sailab|selab|mehfooz|سیلاب|محفوظ|خطر|انتباہ/i.test(text))return 'official'
  if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
+ if(unsupportedTime(text))return 'unsupportedTime'
  if(/\b(which day|wettest|highest day|sab se zyada)\b|سب سے زیادہ/i.test(text))return previous==='history'||previous==='peak'?'peak':'clarify'
  if(/\b(that|it|same|those)\b/i.test(text)&&/\b(compare|difference|previous|before)\b/i.test(text)){
    if(previous==='history'||previous==='peak')return 'historyCompare'

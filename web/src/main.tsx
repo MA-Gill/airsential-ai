@@ -51,6 +51,7 @@ function App(){
   const context=place.name+' ('+place.lat+', '+place.lon+')'
   const stamp=weather?.current?.time.replace('T',' ')+' '+weather?.timezone_abbreviation
   if(intent==='official')return ['I cannot confirm safety or issue a warning. Check Pakistan FFD or India CWC for official information.',pakistan]
+  if(intent==='unsupportedTime')return ['I cannot verify that date or time range. Try yesterday’s rainfall, the last 72 completed hours, or the Lahore archive (1–3 July 2024).','']
   if(intent==='clarify')return ['Which reading? Ask about yesterday’s rain or the Lahore archive first.','']
   const historical=['history','peak','historyCompare'].includes(intent)
   const target=historical?replay.site:intent==='flow'?site.name:place.name
@@ -77,7 +78,7 @@ function App(){
   if(intent==='quality')return [Number.isFinite(a?.pm2_5)?context+' at '+a?.time+' '+air.timezone_abbreviation+' · PM2.5 '+fmt(a.pm2_5,' µg/m³')+', PM10 '+fmt(a.pm10,' µg/m³')+', US AQI '+fmt(a.us_aqi):missing,aq(place)]
   if(intent==='temp')return [Number.isFinite(w?.temperature_2m)?context+' at '+stamp+' · '+fmt(w.temperature_2m,' °C'):missing,wx(place)]
   if(intent==='rain'||intent==='compare'){
-   if(/72/.test(q))return [Number.isFinite(rain72(weather))?context+' · '+fmt(rain72(weather),' mm')+' in the 72 completed hours ending near '+stamp:missing,wx(place)]
+   if(/\b72\s*(?:hours?|hrs?)\b/i.test(q))return [Number.isFinite(rain72(weather))?context+' · '+fmt(rain72(weather),' mm')+' in the 72 completed hours ending near '+stamp:missing,wx(place)]
    const x=day?.precipitation_sum[2],y=day?.precipitation_sum[1]
    return [Number.isFinite(x)&&Number.isFinite(y)?context+' · '+day.time[2]+': '+fmt(x,' mm')+'. '+day.time[1]+': '+fmt(y,' mm')+'. Difference '+fmt(x-y,' mm')+'.':missing,wx(place)]
   }
