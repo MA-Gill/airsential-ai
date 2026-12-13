@@ -1,0 +1,94 @@
+{
+  "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_rivers_lake_centerlines.geojson",
+  "digest": "bb854a900ecbd3b408df46d5e16e3e0f974ba55993f9d8b5c26e855273c0905a",
+  "sites": [
+    {
+      "river": "Indus",
+      "name": "Sukkur",
+      "lat": 27.68,
+      "lon": 68.85,
+      "grid": [
+        27.675003,
+        68.875015
+      ],
+      "distance": 1.24
+    },
+    {
+      "river": "Jhelum",
+      "name": "Jhelum",
+      "lat": 32.93,
+      "lon": 73.73,
+      "grid": [
+        32.925003,
+        73.725006
+      ],
+      "distance": 0.53
+    },
+    {
+      "river": "Beas",
+      "name": "Pong",
+      "lat": 31.97,
+      "lon": 75.95,
+      "grid": [
+        31.975006,
+        75.925
+      ],
+      "distance": 1.43
+    },
+    {
+      "river": "Indus",
+      "name": "Taunsa",
+      "lat": 30.51,
+      "lon": 70.85,
+      "grid": [
+        30.525002,
+        70.875015
+      ],
+      "distance": 2.44
+    },
+    {
+      "river": "Chenab",
+      "name": "Akhnoor",
+      "lat": 32.89,
+      "lon": 74.74,
+      "grid": [
+        32.875,
+        74.725006
+      ],
+      "distance": 0.09
+    },
+    {
+      "river": "Ravi",
+      "name": "Madhopur",
+      "lat": 32.37,
+      "lon": 75.6,
+      "grid": [
+        32.375,
+        75.625015
+      ],
+      "distance": 2.37
+    },
+    {
+      "river": "Ravi",
+      "name": "Lahore",
+      "lat": 31.62,
+      "lon": 74.28,
+      "grid": [
+        31.625,
+        74.27501
+      ],
+      "distance": 2.93
+    },
+    {
+      "river": "Chenab",
+      "name": "Marala",
+      "lat": 32.67,
+      "lon": 74.46,
+      "grid": [
+        32.675003,
+        74.475006
+      ],
+      "distance": 2.69
+    }
+  ]
+}

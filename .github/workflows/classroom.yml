@@ -1,0 +1,28 @@
+name: Classroom walkthrough
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/cloud-dashboard]
+    paths: ['course/classroom.ipynb', '.github/workflows/classroom.yml', 'web/src/*.json']
+permissions:
+  contents: read
+jobs:
+  walkthrough:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run each Python cell against the dashboard evidence
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path('course/classroom.ipynb').read_text())
+          scope = {}
+          for cell in notebook['cells']:
+              if cell['cell_type'] == 'code':
+                  print('Running', cell['id'])
+                  exec(compile(''.join(cell['source']), cell['id'], 'exec'), scope)
+          PY

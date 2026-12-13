@@ -1,0 +1,43 @@
+// Multilingual nearest-example intent classifier with character n-grams.
+// A deliberately small vocabulary. Raw messages are not logged or persisted.
+const examples={
+  rain:['how much rain fell yesterday','rainfall over 72 hours','precipitation','rain','barish kitni hui','بارش کتنی ہوئی','yesterday'],
+  compare:['compared to the day before','what about the previous day','compare rainfall','compare','pichlay din se farq','بارش کا موازنہ'],
+  temp:['weather','current temperature','how hot is it','temperature','mausam kaisa hai','درجہ حرارت','موسم'],
+  quality:['air quality','PM2.5','pm10','pollution','aqi','hawa kaisi hai','فضائی آلودگی'],
+  flow:['river flow','river discharge','flow forecast','darya ka bahao','دریا کا بہاؤ'],
+  threshold:['why was flow flagged','what is a high flow day','how is unusual flow determined','threshold','حد'],
+  history:['lahore archive','monsoon replay','july 2024','historical total','archived rainfall','2024 ki barish','جولائی 2024'],
+  source:['data source','where did these figures come from','source','data kahan se aya','ذریعہ'],
+  help:['help','what can i ask','hello','salam','مدد']
+}
+function features(text){
+ const map=new Map()
+ for(const w of text.toLowerCase().normalize('NFKC').split(/[^\p{L}\d]+/u).filter(Boolean)){
+  for(const size of [2,3]){
+   const t=' '+w+' '
+   for(let i=0;i<=t.length-size;i++)map.set(t.slice(i,i+size),1)
+  }
+ }
+ return map
+}
+const training=Object.entries(examples).flatMap(([intent,xs])=>xs.map(t=>[intent,features(t)]))
+export function classify(text){
+ if(/safety|danger|warning|alert|unsafe|safe|flood|evacua|emergency|sailab|selab|mehfooz|سیلاب|محفوظ|خطر|انتباہ/i.test(text))return 'official'
+ if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
+ const f=features(text)
+ let best=0.35, result='unknown'
+ for(const [label,v] of training){
+  let n=0;for(const k of v.keys()) if(f.has(k))n++
+  const score=n/Math.sqrt(f.size*v.size||1)
+  if(score>best){result=label;best=score}
+ }
+ return result
+}
+export default function handler(req,res){
+ res.setHeader('Cache-Control','no-store')
+ if(req.method!=='POST')return res.status(405).end()
+ const text=req.body?.text
+ if(typeof text!=='string'||!text.trim()||text.length>200)return res.status(400).end()
+ return res.status(200).json({intent:classify(text)})
+}

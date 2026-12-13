@@ -1,0 +1,25 @@
+name: Verify web dependencies and map sample
+on:
+  push:
+    branches: [codex/cloud-dashboard]
+    paths: ['web/package.json', 'analytics/geography.py', '.github/workflows/prepare.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    timeout-minutes: 6
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cd web
+          npm install --ignore-scripts --package-lock-only --no-fund
+          npm audit --audit-level=high || true
+          node -e "let j=require('fs').readFileSync('package-lock.json','utf8');for(let i=0;i<j.length;i+=2000)console.log('LOCKPART '+JSON.stringify(j.slice(i,i+2000)))"
+      - run: python3 analytics/geography.py

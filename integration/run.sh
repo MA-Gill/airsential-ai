@@ -69,12 +69,13 @@ cat >/tmp/as.sql <<'SQL'
 CREATE EXTERNAL TABLE IF NOT EXISTS rain_silver (site STRING, `day` STRING, mm DOUBLE, event_id STRING) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/silver';
 CREATE EXTERNAL TABLE IF NOT EXISTS rain_gold (site STRING, n_days BIGINT, total_mm DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/gold';
 SHOW TABLES;
-SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore' AND `day`='2024-07-02';
+SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore';
 SELECT site,n_days,total_mm FROM rain_gold;
 SQL
 docker cp /tmp/as.sql as-hive:/tmp/as.sql
 docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
 python assistant/archive_check.py hive.csv
+python integration/export_replay.py hive.csv
 python - <<'PY'
 from pathlib import Path
 import os
