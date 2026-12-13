@@ -51,8 +51,24 @@ function App(){
   const context=place.name+' ('+place.lat+', '+place.lon+')'
   const stamp=weather?.current?.time.replace('T',' ')+' '+weather?.timezone_abbreviation
   if(intent==='official')return ['I cannot confirm safety or issue a warning. Check Pakistan FFD or India CWC for official information.',pakistan]
+  if(intent==='clarify')return ['Which reading? Ask about yesterday’s rain or the Lahore archive first.','']
+  const historical=['history','peak','historyCompare'].includes(intent)
+  const target=historical?replay.site:intent==='flow'?site.name:place.name
+  const names=[...places,...geo.sites].map(p=>p.name.toLowerCase())
+  const lower=q.trim().toLowerCase()
+  const named=names.find(name=>name!==target.toLowerCase()&&new RegExp('\\b'+name+'\\b').test(lower))
+  const at=lower.match(/\b(?:in|near|at|for)\s+([a-z]{3,})\b/)?.[1]
+  if(named||(at&&!['the','this','my','yesterday','today','last','past',target.toLowerCase()].includes(at)))
+    return [historical?'The saved archive covers Lahore only.':'I cannot verify that location for this question. Select the requested '+(intent==='flow'?'river point':'weather location')+' on the map first.','']
+  if(intent==='peak'){
+   const i=replay.mm.indexOf(Math.max(...replay.mm))
+   return [replay.site+' archive · '+replay.days[i]+' was the wettest of these three days at '+replay.mm[i]+' mm.',archive]
+  }
+  if(intent==='historyCompare'){
+   const last=replay.mm.length-1
+   return [replay.site+' archive · '+replay.days[last]+' vs '+replay.days[last-1]+'. Difference '+fmt(replay.mm[last]-replay.mm[last-1],' mm')+'.',archive]
+  }
   if(intent==='history')return ['Lahore, 1–3 July 2024. The Hive archive total was '+replay.total+' mm across three days.',archive]
-  if(places.some(p=>p.name!==place.name&&q.toLowerCase().includes(p.name.toLowerCase()))||/\b(in|near|at|for) [a-z]{3,}/i.test(q)&&!q.toLowerCase().includes(place.name.toLowerCase())&&!/the |yesterday|today/i.test(q))return ['Choose the requested location on the map first. The active weather location is '+context+'.','']
   if(intent==='help')return ['Ask about rainfall, air quality or temperature at the selected map point. River questions use the separate river selection.','']
   if(intent==='source')return ['Weather and air quality are Open-Meteo model estimates. Discharge comes from GloFAS. The July archive total was checked against Hive.','https://open-meteo.com/']
   if(intent==='threshold')return ['The Lahore research study calls a day unusual when modelled flow exceeds the monthly 95th percentile from 2015–2022. This threshold applies to that study grid only.',study.source]
@@ -125,16 +141,19 @@ function Research({model}:{model:boolean}){
  <div className="metrics"><Metric title="Kafka" value="4 events" desc="Offsets 0 to 3"/><Metric title="Spark" value="3 days" desc="Duplicate removed"/><Metric title="HDFS" value="1 node" desc="DataNode restart verified"/><Metric title="Hive" value={replay.total+' mm'} desc="Matched independent sum"/></div></article></>
 }
 function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:string,q:string)=>string[]}){
+ const [previous,remember]=useState('')
  const [messages,add]=useState<string[][]>([]),[draft,edit]=useState(''),[busy,wait]=useState(false)
  async function submit(q:string){
   if(!q.trim()||busy)return
   edit('');wait(true)
   try{
-   const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q}),signal:AbortSignal.timeout(9000)})
+   const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q,previous}),signal:AbortSignal.timeout(9000)})
    if(!r.ok)throw Error()
    const intent=(await r.json()).intent
-   add(m=>[[q,...answer(intent,q)],...m].slice(0,10))
-  }catch{add(m=>[[q,'Assistant unavailable. Check the dashboard and official sources directly.',''],...m])}
+   const result=answer(intent,q)
+   remember(result[1]?(intent==='historyCompare'?'history':intent):'')
+   add(m=>[[q,...result],...m].slice(0,10))
+  }catch{remember('');add(m=>[[q,'Assistant unavailable. Check the dashboard and official sources directly.',''],...m])}
   finally{wait(false)}
  }
  return <section className="chat" aria-label="Ask AirSential">
@@ -143,7 +162,7 @@ function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:st
  <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
  <form onSubmit={e=>{e.preventDefault();submit(draft)}}><input aria-label="Question" placeholder="Ask about this point" maxLength={200} value={draft} onChange={e=>edit(e.target.value)}/><button className="primary" disabled={busy}>{busy?'…':'Send'}</button></form>
  <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p>{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>
- {messages.length>0&&<button onClick={()=>add([])}>Clear chat</button>}<Reports/>
+ {messages.length>0&&<button disabled={busy} onClick={()=>{remember('');add([])}}>Clear chat</button>}<Reports/>
  </section>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
