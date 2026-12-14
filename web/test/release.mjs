@@ -60,7 +60,7 @@ try {
         console.log('  air:', await pm.innerText())
       })
       await check('Ravi grid discharge', async () => {
-        await btn('River flow').click()
+        await page.getByText('River flow', { exact: true }).click()
         await page.getByRole('heading', { name: 'Ravi · Lahore', exact: true }).waitFor()
         await page.locator('.flow strong, .flow b').filter({ hasText: /\d.*m³\/s/ }).first().waitFor({ timeout: 27000 })
       })
