@@ -1,0 +1,24 @@
+name: Synthetic Spark capacity check
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/cloud-dashboard]
+    paths: ['analytics/scale_check.py','.github/workflows/scale-check.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run isolated local-mode Spark data-quality check
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          python -m pip install -q pyspark==3.5.5
+          python analytics/scale_check.py
