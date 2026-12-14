@@ -22,6 +22,8 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           python -m pip install -q pyspark==3.5.5 numpy==1.26.4
           python analytics/study.py
+      - name: Compare a fresh training run to the dashboard and check rare-event arithmetic
+        run: python analytics/check_study.py
       - uses: actions/upload-artifact@v4
         with:
           name: study-evidence
