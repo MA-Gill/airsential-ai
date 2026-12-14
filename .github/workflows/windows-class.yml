@@ -1,0 +1,36 @@
+name: Windows classroom check
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/cloud-dashboard]
+    paths: ['.github/workflows/windows-class.yml']
+permissions:
+  contents: read
+jobs:
+  edge:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Run public classroom walkthrough using installed Microsoft Edge
+        shell: pwsh
+        run: |
+          $check = Get-Content -LiteralPath ../checks/live.mjs -Raw -Encoding utf8
+          if (-not $check.Contains("chromium.launch()")) { throw "Review browser selection" }
+          $check.Replace("chromium.launch()", "chromium.launch({ channel: 'msedge' })") | Set-Content -LiteralPath ./check-edge.mjs -Encoding utf8
+          node ./check-edge.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-edge-evidence
+          path: web/public-test-*.png
+          retention-days: 7
