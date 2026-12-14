@@ -41,3 +41,13 @@ test('Explicit dates and unsupported periods never fall back to yesterday',()=>{
  assert.equal(classify('What is the PM2.5?'),'quality')
  assert.equal(classify('May I see the PM2.5?'),'quality')
 })
+
+test('Archive polarity, ambiguity and boundary dates',()=>{
+ for(const q of ['Which day had the least rain?','Which was driest?','sab se kam barish'])assert.equal(classify(q,'history'),'low')
+ assert.equal(classify('Lahore archive for July 2024'),'history')
+ assert.equal(classify('Which day was wettest?','low'),'peak')
+ assert.equal(classify('Which day was driest and wettest?','history'),'clarify')
+ assert.equal(classify('Which day had the highest temperature?','history'),'clarify')
+ assert.equal(classify('How does that compare with the day before?','low'),'noPrevious')
+ assert.equal(classify('Lahore archive for July 2025'),'unsupportedTime')
+})

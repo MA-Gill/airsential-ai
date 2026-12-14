@@ -59,6 +59,10 @@ try {
     assert.match(output,expected)
    }
    await check('Lahore archive',/5\.3 mm/)
+   await check('Lahore archive for July 2024',/5\.3 mm/)
+   await check('Which day had the least rain?',/2024-07-01.*driest.*0\.9 mm/)
+   await check('How does that compare with the day before?',/no previous day/)
+   await check('Lahore archive',/5\.3 mm/)
    await check('Which day was wettest?',/2024-07-03.*3\.2 mm/)
    await check('How does that compare with the day before?',/Difference 2 mm/)
    await check('Pilot archive: Madhopur discharge on 2024-07-02',/105\.41 m³\/s/)

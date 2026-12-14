@@ -54,17 +54,19 @@ function App(){
   if(intent==='official')return ['I cannot confirm safety or issue a warning. Check Pakistan FFD or India CWC for official information.',pakistan]
   if(intent==='unsupportedTime')return ['I cannot verify that date or time range. Try yesterday’s rainfall, the last 72 completed hours, or the Lahore archive (1–3 July 2024).','']
   if(intent==='clarify')return ['Which reading? Ask about yesterday’s rain or the Lahore archive first.','']
-  const historical=['history','peak','historyCompare'].includes(intent)
+  const historical=['history','peak','historyCompare','low','noPrevious'].includes(intent)
   const target=historical?replay.site:intent==='flow'?site.name:place.name
   const names=[...places,...geo.sites].map(p=>p.name.toLowerCase())
   const lower=q.trim().toLowerCase()
   const named=names.find(name=>name!==target.toLowerCase()&&new RegExp('\\b'+name+'\\b').test(lower))
-  const at=lower.match(/\b(?:in|near|at|for)\s+([a-z]{3,})\b/)?.[1]
+  const locationText=historical?lower.replace(/\b(?:for|in)\s+july\s+2024\b/g,''):lower
+  const at=locationText.match(/\b(?:in|near|at|for)\s+([a-z]{3,})\b/)?.[1]
   if(named||(at&&!['the','this','my','yesterday','today','last','past',target.toLowerCase()].includes(at)))
-    return [historical?'The saved archive covers Lahore only.':'I cannot verify that location for this question. Select the requested '+(intent==='flow'?'river point':'weather location')+' on the map first.','']
-  if(intent==='peak'){
-   const i=replay.mm.indexOf(Math.max(...replay.mm))
-   return [replay.site+' archive · '+replay.days[i]+' was the wettest of these three days at '+replay.mm[i]+' mm.',archive]
+    return [historical?'This three-day rainfall example covers Lahore only.':'I cannot verify that location for this question. Select the requested '+(intent==='flow'?'river point':'weather location')+' on the map first.','']
+  if(intent==='noPrevious')return ['The archive starts on 1 July 2024. There is no previous day in this sample.',archive]
+  if(intent==='peak'||intent==='low'){
+   const i=replay.mm.indexOf((intent==='low'?Math.min:Math.max)(...replay.mm))
+   return [replay.site+' archive · '+replay.days[i]+' was the '+(intent==='low'?'driest':'wettest')+' of these three days at '+replay.mm[i]+' mm.',archive]
   }
   if(intent==='historyCompare'){
    const last=replay.mm.length-1

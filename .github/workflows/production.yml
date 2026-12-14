@@ -2,7 +2,7 @@ name: Verify public AirSential
 on:
   workflow_dispatch:
   push:
-    branches: [codex/live-check]
+    branches: [codex/live-check, main]
     paths: ['.github/workflows/production.yml', 'checks/live.mjs']
 permissions:
   contents: read
@@ -21,13 +21,14 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npx playwright install chromium --only-shell
+          if [ "$GITHUB_REF_NAME" = "main" ]; then sleep 35; fi
           node test/release.mjs https://airsential-ai.vercel.app
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
             cp ../checks/live.mjs ./check-production.mjs
             node check-production.mjs
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         with:
           name: public-browser-evidence
           path: web/public-test-*.png

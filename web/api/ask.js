@@ -48,14 +48,22 @@ export function classify(text,previous=""){
  if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
  if(requestPilot(text))return 'pilotArchive'
  if(unsupportedTime(text))return 'unsupportedTime'
- if(/\b(which day|wettest|highest day|sab se zyada)\b|سب سے زیادہ/i.test(text))return previous==='history'||previous==='peak'?'peak':'clarify'
+ if(/\b(tomorrow|next week|next month|last week)\b/i.test(text))return 'unknown'
+ const archive=['history','peak','low','noPrevious'].includes(previous)||/\blahore archive\b/i.test(text)
+ const low=/\b(driest|least rain(?:fall)?|lowest rain(?:fall)?|minimum rain(?:fall)?|sab se kam)\b|سب سے کم/i.test(text)
+ const high=/\b(wettest|most rain(?:fall)?|highest (?:rain(?:fall)?|day)|maximum rain(?:fall)?|sab se zyada)\b|سب سے زیادہ/i.test(text)
+ if(low||high||/\bwhich day\b/i.test(text)){
+  if(!archive||low===high||/\b(flow|discharge|temperature|aqi|wind|air quality)\b/i.test(text))return 'clarify'
+  return low?'low':'peak'
+ }
+ if(/\blahore archive\b/i.test(text))return 'history'
  if(/\b(that|it|same|those)\b/i.test(text)&&/\b(compare|difference|previous|before)\b/i.test(text)){
+   if(previous==='low'||previous==='noPrevious')return 'noPrevious'
    if(previous==='history'||previous==='peak')return 'historyCompare'
    if(!['rain','compare'].includes(previous))return 'clarify'
    return 'compare'
  }
  if(/\b(last complete day|last full day)\b/i.test(text)&&/rain/i.test(text))return 'rain'
- if(/\b(tomorrow|next week|next month|last week)\b/i.test(text))return 'unknown'
  if(/\bwhy\b/i.test(text)&&/flagged/i.test(text))return 'threshold'
  const f=features(text)
  let best=0.35, result='unknown'

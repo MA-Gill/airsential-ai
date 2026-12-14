@@ -2,21 +2,48 @@ export type Place={name:string;lat:number;lon:number;country:string}
 export const places:Place[]=[
  ['Lahore',31.55,74.34,'Pakistan'],['Islamabad',33.69,73.04,'Pakistan'],['Karachi',24.86,67.01,'Pakistan'],['Multan',30.16,71.52,'Pakistan'],['Sukkur',27.68,68.85,'Pakistan'],['Quetta',30.18,66.98,'Pakistan'],['Peshawar',34.01,71.56,'Pakistan'],['Gilgit',35.92,74.31,'Pakistan'],['Skardu',35.3,75.63,'Pakistan'],['Swat',34.77,72.36,'Pakistan'],['Amritsar',31.63,74.87,'India'],['Chandigarh',30.73,76.78,'India'],['Delhi',28.61,77.21,'India'],['Shimla',31.1,77.17,'India'],['Dehradun',30.32,78.03,'India'],['Ferozepur',30.97,74.55,'India']
 ].map(([name,lat,lon,country])=>({name:String(name),lat:Number(lat),lon:Number(lon),country:String(country)}))
+function validate(url:string,d:any){
+ if(!d||d.error)throw Error('Provider error')
+ const host=new URL(url).hostname
+ const series=(a:any,n:number)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
+ const dates=(a:any,n:number,start:string)=>Array.isArray(a)&&a.length===n&&a.every((day,i)=>
+  typeof day==='string'&&Date.parse(day+'T00:00:00Z')===Date.parse(start+'T00:00:00Z')+i*86400000)
+ if(host==='flood-api.open-meteo.com'){
+  if(!dates(d.daily?.time,3,new Date().toISOString().slice(0,10))||
+    !series(d.daily?.river_discharge,3)||d.daily.river_discharge.some((x:number)=>x<0)||
+    (d.daily_units?.river_discharge&&d.daily_units.river_discharge!=='m³/s'))throw Error('Invalid flow')
+  return
+ }
+ const c=d.current
+ if(typeof c?.time!=='string'||!Number.isFinite(d.utc_offset_seconds))throw Error('Missing time')
+ const age=Date.now()-Date.parse(c.time+'Z')+d.utc_offset_seconds*1000
+ if(!Number.isFinite(age)||age>10800000||age< -3600000)throw Error('Out of date')
+ if(host==='air-quality-api.open-meteo.com'){
+  if(!Number.isFinite(c.us_aqi)||c.us_aqi<0)throw Error('Invalid AQI')
+  return
+ }
+ const day=d.daily,h=d.hourly
+ if(!Number.isFinite(c.temperature_2m)||!dates(day?.time,10,day?.time?.[0])||day.time[3]!==c.time.slice(0,10)||
+    !['temperature_2m_min','temperature_2m_max','precipitation_sum'].every(k=>series(day[k],10))||
+    !Array.isArray(h?.time)||h.time.length<72||!series(h.precipitation,h.time.length)||
+    day.precipitation_sum.some((v:number)=>v<0)||h.precipitation.some((v:number)=>v<0)||
+    (d.current_units?.temperature_2m&&d.current_units.temperature_2m!=='°C')||
+    (d.daily_units?.precipitation_sum&&d.daily_units.precipitation_sum!=='mm')||
+    (d.hourly_units?.precipitation&&d.hourly_units.precipitation!=='mm'))throw Error('Invalid weather')
+}
 const memo=new Map<string,{until:number;data:any}>()
 export async function read(url:string,signal:AbortSignal,minutes=15){
  const hit=memo.get(url)
- if(hit&&hit.until>Date.now())return hit.data
+ if(hit&&hit.until>Date.now()){
+  try{validate(url,hit.data);return hit.data}catch{memo.delete(url)}
+ }
  for(let n=0;n<2;n++){
   try{
    const res=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(12500)])})
    if(res.status===429)throw Error('Limited')
    if(!res.ok)throw Error('No response')
    const data=await res.json()
-   if(data.error)throw Error('Provider error')
-   if(data.current){
-    const time=Date.parse(data.current.time+'Z')-data.utc_offset_seconds*1000
-    if(!Number.isFinite(time)||Date.now()-time>3*3600000||time-Date.now()>3600000)throw Error('Out of date')
-   }
+   validate(url,data)
    if(memo.size>75)memo.clear()
    memo.set(url,{data,until:Date.now()+minutes*60000})
    return data

@@ -49,6 +49,10 @@ try{
    await btn('Send').click()
    await page.locator('.reply').first().getByText(pattern).waitFor({timeout:5000})
   }
+  await follow('Lahore archive for July 2024',/5\.3 mm/)
+  await follow('Which day had the least rain?',/2024-07-01.*driest.*0\.9 mm/)
+  await follow('How does that compare with the day before?',/no previous day/)
+  await follow('Lahore archive',/5\.3 mm/)
   await follow('Which day was wettest?',/2024-07-03.*3.2 mm/)
   await follow('How does that compare with the day before?',/Difference 2 mm/)
   await follow('Lahore archive for Delhi',/covers Lahore only/)
@@ -69,6 +73,33 @@ try{
   await btn('Toggle theme').click()
   await page.context().setOffline(true)
   await page.getByRole('alert').waitFor({timeout:4000})
+  await page.context().setOffline(false)
+  await page.getByRole('alert').waitFor({state:'detached'})
+  if(width===1440){
+   let mode='missing',calls=0
+   const today=new Date().toISOString().slice(0,10)
+   const hours=Array.from({length:240},(_,i)=>new Date(Date.parse(today)+(i-72)*3600000).toISOString().slice(0,16))
+   const vals=Array(10).fill(1)
+   await page.route('https://api.open-meteo.com/**',r=>{
+    calls++
+    if(mode==='limited')return r.fulfill({status:429,body:'limited'})
+    const time=mode==='old'?'2001-01-01T12:00':new Date().toISOString().slice(0,16)
+    return r.fulfill({json:{utc_offset_seconds:0,timezone_abbreviation:'UTC',
+     current:mode==='missing'?null:{time,temperature_2m:27},
+     current_units:{temperature_2m:mode==='unit'?'°F':'°C'},
+     hourly:{time:hours,precipitation:Array(240).fill(1)},
+     daily:{time:hours.filter((_,i)=>i%24===0).map(x=>x.slice(0,10)),temperature_2m_min:vals,temperature_2m_max:vals,precipitation_sum:vals}}})
+   })
+   for(mode of ['missing','old','unit','limited','restored']){
+    calls=0
+    await page.reload({waitUntil:'domcontentloaded'})
+    const status=page.locator('.report .sub').first()
+    if(mode==='restored')await page.getByText('27°C',{exact:true}).waitFor({timeout:6000})
+    else await status.getByText(/Unavailable/).waitFor({timeout:6000})
+    if(mode==='limited')assert.equal(calls,1)
+    console.log('FEED_PASS',mode,calls)
+   }
+  }
   assert.deepEqual(errors,[])
   console.log('BROWSER_PASS',width)
   await page.close()
