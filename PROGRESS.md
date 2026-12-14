@@ -56,3 +56,9 @@ The classroom CLI uses a local LangGraph workflow to route supported historical 
 Try `python -m assistant.hive_assistant` in the remote environment while the pilot Hive table is available. Ask `Madhopur discharge on 2024-07-02`, then `compare with the previous day`. The bounded language patterns include examples like `Lahore barish 2024-07-03` and `Lahore بارش ۲۰۲۴-۰۷-۰۳`. Questions about street safety, unverified warnings or invented readings do not query Hive. This classroom tool does not fetch current bulletins or make safety recommendations.
 
 The cloud integration workflow runs a live HiveServer2 acceptance test. Without the service, run the unit tests against the checked archive: `python -m unittest assistant.test_hive_assistant`. The Vercel-facing assistant uses a saved export independently.
+
+### Demonstrated run and retry status
+
+- [Passing cloud integration](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684) at `dc8f8ed`: the full historical pipeline and the private LangGraph assistant both ran against real HiveServer2. In the pipeline log, search for `HIVE_MULTISITE_PASS` (36 unique archive rows) and `LANGGRAPH_HIVE_PASS` (Madhopur 105.41 m³/s on 2 July 2024 UTC, previous-day comparison, and Lahore 3.2 mm on 3 July 2024 local day).
+- [First default-branch repeat](https://github.com/MA-Gill/airsential-ai/actions/runs/49204865931): no matching cache was restored, and Maven Central returned HTTP 429 during the connector download. That attempt stopped before starting the pipeline. It neither reran nor contradicted the earlier Hive results.
+- Classroom fallback: use the passing run's pipeline log and the public dashboard's saved **Six-site archive example** where a verified preview is available. Identify both as historical evidence, not a running cluster. Persistent recovery and public deployment are separate acceptance checks.
