@@ -1,0 +1,25 @@
+name: Classroom evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/cloud-dashboard]
+    paths: ['.github/workflows/class-demo.yml', 'checks/field.mjs']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npx playwright install chromium --only-shell
+          cp ../checks/field.mjs ./check-production.mjs
+          node check-production.mjs
