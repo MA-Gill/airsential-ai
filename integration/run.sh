@@ -8,7 +8,7 @@ python -m unittest discover -s integration -p test_multisite.py
 trap 'docker rm -f as-kafka as-hive >/dev/null 2>&1 || true' EXIT
 docker pull apache/hive:4.0.1 > /tmp/hive-pull.log & hp=$!
 docker pull apache/kafka:3.9.1 > /tmp/kafka-pull.log & kp=$!
-python -m pip install -q --no-cache-dir scikit-learn==1.6.1 pyspark==3.5.5 kafka-python==2.2.15
+python -m pip install -q --no-cache-dir scikit-learn==1.6.1 pyspark==3.5.5 kafka-python==2.2.15 -r assistant/hive-assistant-requirements.txt
 wait "$kp"
 docker run -d --name as-kafka -p 127.0.0.1:9092:9092 apache/kafka:3.9.1
 wait "$hp"
@@ -85,6 +85,7 @@ docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/
 python assistant/archive_check.py hive.csv
 python integration/export_replay.py hive.csv
 python integration/check_multisite.py hive.csv
+AIRSENTIAL_HIVE_LIVE=1 python -m unittest assistant.test_hive_assistant
 python - <<'PY'
 from pathlib import Path
 import os

@@ -1,0 +1,2 @@
+langgraph==1.0.10
+PyHive[hive_pure_sasl]==0.7.0
