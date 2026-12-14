@@ -1,0 +1,31 @@
+name: Verify public AirSential
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/live-check]
+    paths: ['.github/workflows/production.yml', 'checks/live.mjs']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npx playwright install chromium --only-shell
+          cp ../checks/live.mjs ./check-production.mjs
+          node check-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-browser-evidence
+          path: web/public-test-*.png
+          retention-days: 7
