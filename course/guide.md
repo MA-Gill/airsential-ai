@@ -2,6 +2,8 @@
 
 University of Central Punjab · M Ammar Gill · 19 December 2026
 
+[Use the ten-minute group script](team.md) or keep the five-minute version below as a backup. See the [full report and tests](report.md).
+
 ### What question does the project answer?
 
 If a daily rainfall reading arrives twice, can we still report the right total? And if a classifier is correct on over 99% of days, how many unusual days can it miss? Each question has a measured answer.
@@ -30,17 +32,17 @@ flowchart TD
   O --> R
 ```
 
-The cloud test runs the left side on a temporary Linux machine. The browser reads compact saved results and fetches current estimates separately. It never needs access to HDFS or the Kafka broker. A live public deployment and a persistent multi-site pipeline are still pending.
+The cloud test runs the left side on a temporary Linux machine. The browser reads compact saved results and fetches current estimates separately. It never needs access to HDFS or the Kafka broker. The [public website](https://airsential-ai.vercel.app/) is live. The six-site pipeline runs on demand.
 
 ## Five-minute demonstration
 
-**0:00–0:35 · State the problem.** “A repeated rainfall report can make a storm look much larger. I’ll show how we catch one duplicate, then test whether a model can identify unusual river flow.” Open the [cloud run](https://github.com/MA-Gill/airsential-ai/actions/runs/49150887003) in a signed-in browser. Keep the [notebook](classroom.ipynb) and [study results](../web/src/study.json) open in separate tabs.
+**0:00–0:35 · State the problem.** “A repeated rainfall report can make a storm look much larger. I’ll show how we catch one duplicate, then test whether a model can identify unusual river flow.” Open the [cloud run](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412138) in a signed-in browser. Keep the [notebook](classroom.ipynb) and [study results](../web/src/study.json) open in separate tabs.
 
 **0:35–1:30 · Trace July 3.** In the pipeline job find the Kafka offsets and SPARK PASS. “The rainfall values for July 1–3 in Lahore were 0.9, 1.2 and 3.2 millimetres. I sent July 3 twice. Adding all four gives 8.5 mm. Spark uses an event ID based on site and date to count that daily total once. The corrected sum is 5.3 mm.” Show HIVE_EXPORT. The date and units matter.
 
 **1:30–2:10 · Explain storage.** “The raw layer preserves the four messages. The clean layer contains three daily rows. The summary layer contains one row. Hive reads the Parquet files through external tables.” Show the DataNode restart and the final Hive result. The test demonstrates recovery after a restart on one node. It cannot prove multi-node fault tolerance.
 
-**2:10–3:00 · Show the interface.** When a verified preview is available, choose Lahore, inspect the local time, open Pipeline and move the replay slider. Ask “Lahore archive” and follow the source link. Change the weather city to Amritsar. Select the river point separately. If a preview is unavailable, show the [browser checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49150887014), [rain data](../web/src/replay.json) and [assistant logic](../web/src/main.tsx) and identify these as saved evidence.
+**2:10–3:00 · Show the interface.** Open the public dashboard, choose Lahore, inspect the local time, open Pipeline and move the replay slider. Ask “Lahore archive” and follow the source link. Change the weather city to Amritsar. Select the river point separately. If the website is unavailable, show the [browser checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412148), [rain data](../web/src/replay.json) and [assistant logic](../web/src/main.tsx) and identify these as saved evidence.
 
 **3:00–4:15 · Test the forecast.** “I used 3,653 daily modelled discharge values from 2015 to 2024 near Lahore. I kept the final year separate. Repeating yesterday’s value had an average absolute error of 15.609 cubic metres per second. Linear regression had an error of 22.438. For this test I would keep the simpler forecast.” Show the [model run](https://github.com/MA-Gill/airsential-ai/actions/runs/49078283655).
 
@@ -63,7 +65,7 @@ The cloud test runs the left side on a temporary Linux machine. The browser read
 
 | Question | Short answer |
 | --- | --- |
-| 1. Why big data tools for only four messages? | A small controlled replay makes every event auditable. It tests a design that can scale. We have not demonstrated large-scale throughput. |
+| 1. Why big data tools for only four messages? | Four events make a duplicate easy to check by hand. Separately, [Spark processed 1,010,000 synthetic rows](https://github.com/MA-Gill/airsential-ai/actions/runs/49347650989) on one machine, removing 10,000 duplicates. |
 | 2. Where are the three Vs? | Volume grows with sites and history, velocity comes from incoming reports, and variety comes from JSON, geographic lines and Parquet tables. |
 | 3. What does a producer do? | It sends the rainfall records to Kafka. |
 | 4. What is a topic? | A named stream where Kafka stores messages. |

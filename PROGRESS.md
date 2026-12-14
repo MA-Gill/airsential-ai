@@ -2,6 +2,10 @@
 
 All work lives in this repository. Windows users need a browser. Do not clone to the owner's laptop or run services there. This is an educational prototype.
 
+## Classroom release · 14 December 2026
+
+[Ten-minute script](course/team.md) · [Full report and test evidence](course/report.md) · [Viva guide](course/guide.md). The 12-slide editable presentation with speaker notes is stored separately in the owner’s private workspace. The [public dashboard](https://airsential-ai.vercel.app/) passed hosted Chromium and Edge checks. The cloud integration rerun passed after adding a verified connector fallback. Both years of the Spark ML study reproduced. The million-row Spark experiment uses synthetic data only.
+
 ## Working code
 
 - [React/TypeScript dashboard](web/src/main.tsx) with weather, air, a river grid selector, a map, study results, and the historical replay. [Browser check](https://github.com/MA-Gill/airsential-ai/actions/runs/49150887014) tests 1440 and 390 px Chromium, including unavailable basemap tiles. It uses a test middleware for the Vercel function.
@@ -16,7 +20,7 @@ All work lives in this repository. Windows users need a browser. Do not clone to
 2. Set up an on-demand private dev environment with persistent HDFS and Hive state and a multi-site ingestion job. Confirm weather and river pipelines with a reproducible geographically validated sample, fresh monitoring logs, and measured records.
 3. Complete the private read-only Hive assistant, evidence retrieval, reliable follow-ups, robust date/location control, official bulletin validity handling, and further multilingual evaluation. Improve regional coverage without making safety claims.
 4. Recheck the public site after each release and before class. Keep the Vercel root set to web and keep course materials private.
-5. Finish course report, editable presentation with notes, and an updated [demo and viva guide](course/guide.md). Use only measured evidence. Keep private course documents outside web.
+5. Before class, rehearse the 95-second demo and review the dated screenshots.
 
 ## Reproduction
 
@@ -37,7 +41,7 @@ node test/release.mjs https://airsential-ai.vercel.app
 
 This checks the real function, live Lahore weather and air quality, the Ravi grid, OpenStreetMap imagery, and the Hive replay with a follow-up in signed-out desktop and mobile browser contexts. It does not stub provider responses. A failing live check is a reason to check each provider and the deployment log. If repository access is unavailable, [Vercel CLI deployment](https://vercel.com/docs/projects/deploy-from-cli) is a manual fallback from `web` in an authenticated remote workspace; it does not create a GitHub repository, but it is not automatic deployment from `main`.
 
-Pre-deployment check (14 December 2026, Pakistan time): the production Vite build passed at 1440 px and 390 px in a remote Chromium browser. Real Open-Meteo weather, air quality and Ravi/Lahore GloFAS readings and OpenStreetMap map tiles rendered. The Apache Hive archive replay and cited follow-up passed. A loopback HTTP adapter ran the actual `web/api/ask.js` handler (POST 200, GET 405, oversized question 400); this is not yet evidence of Vercel hosting or platform routing.
+The [post-deployment verification](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412148) supersedes the original preview checks. It covers the live Vercel endpoint, archive routing, map imagery and date handling.
 
 ## Six-site historical pilot
 
@@ -57,8 +61,10 @@ Try `python -m assistant.hive_assistant` in the remote environment while the pil
 
 The cloud integration workflow runs a live HiveServer2 acceptance test. Without the service, run the unit tests against the checked archive: `python -m unittest assistant.test_hive_assistant`. The Vercel-facing assistant uses a saved export independently.
 
-### Demonstrated run and retry status
+### Integration run history
+
+- [Current main-branch integration](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412138) passed after the HTTP 429 fix.
 
 - [Passing cloud integration](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684) at `dc8f8ed`: the full historical pipeline and the private LangGraph assistant both ran against real HiveServer2. In the pipeline log, search for `HIVE_MULTISITE_PASS` (36 unique archive rows) and `LANGGRAPH_HIVE_PASS` (Madhopur 105.41 m³/s on 2 July 2024 UTC, previous-day comparison, and Lahore 3.2 mm on 3 July 2024 local day).
 - [First default-branch repeat](https://github.com/MA-Gill/airsential-ai/actions/runs/49204865931): no matching cache was restored, and Maven Central returned HTTP 429 during the connector download. That attempt stopped before starting the pipeline. It neither reran nor contradicted the earlier Hive results.
-- Classroom fallback: use the passing run's pipeline log and the public dashboard's saved **Six-site archive example** where a verified preview is available. Identify both as historical evidence, not a running cluster. Persistent recovery and public deployment are separate acceptance checks.
+- Classroom fallback: use the passing run's pipeline log and the public dashboard's saved **Six-site archive example** on the public deployment. Identify both as historical evidence, not a running cluster. Persistent recovery and public deployment are separate acceptance checks.
