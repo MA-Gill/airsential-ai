@@ -4,6 +4,7 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
 export JAVA_HOME="$JAVA_HOME_17_X64" HADOOP_USER_NAME=hive SPARK_LOCAL_IP=127.0.0.1
 export PATH="$JAVA_HOME/bin:$PATH"
+python -m unittest discover -s integration -p test_multisite.py
 trap 'docker rm -f as-kafka as-hive >/dev/null 2>&1 || true' EXIT
 docker pull apache/hive:4.0.1 > /tmp/hive-pull.log & hp=$!
 docker pull apache/kafka:3.9.1 > /tmp/kafka-pull.log & kp=$!
@@ -38,6 +39,7 @@ done
 hdfs dfsadmin -report
 hdfs dfs -mkdir -p /airsential /tmp /user/hive/warehouse
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic rainfall-test --partitions 1 --replication-factor 1
+docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic multisite-test --partitions 1 --replication-factor 1
 spark-submit --master 'local[2]' --driver-memory 1g --conf spark.hadoop.dfs.replication=1 --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --repositories https://repo.maven.apache.org/maven2 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5 integration/replay.py
 hdfs dfs -ls /airsential
 datanode_pid() {
@@ -57,7 +59,7 @@ test -n "$new"
 test "$new" != "$old"
 echo "DataNode restarted from PID $old to $new"
 hdfs dfsadmin -report | grep 'Live datanodes (1)'
-hdfs dfs -ls /airsential/gold
+hdfs dfs -ls /airsential/gold /airsential/pilot/gold
 docker exec -w /tmp as-hive /opt/hive/bin/schematool -dbType derby -initSchema > /tmp/schema.log 2>&1 || { tail -45 /tmp/schema.log; exit 1; }
 docker exec -d -w /tmp as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
 for i in {1..50}; do
@@ -68,14 +70,20 @@ nc -z 127.0.0.1 10000 || { docker exec as-hive tail -70 /tmp/hs.log; exit 1; }
 cat >/tmp/as.sql <<'SQL'
 CREATE EXTERNAL TABLE IF NOT EXISTS rain_silver (site STRING, `day` STRING, mm DOUBLE, event_id STRING) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/silver';
 CREATE EXTERNAL TABLE IF NOT EXISTS rain_gold (site STRING, n_days BIGINT, total_mm DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/gold';
+CREATE EXTERNAL TABLE IF NOT EXISTS pilot_silver (event_id STRING, site STRING, region STRING, `day` STRING, measurement STRING, unit STRING, `value` DOUBLE, `mode` STRING, event_time STRING, day_timezone STRING, `source` STRING, grid_lat DOUBLE, grid_lon DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/pilot/silver';
+CREATE EXTERNAL TABLE IF NOT EXISTS pilot_gold (site STRING, region STRING, measurement STRING, unit STRING, n_days BIGINT, mean_daily DOUBLE, peak_daily DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/pilot/gold';
 SHOW TABLES;
 SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore';
 SELECT site,n_days,total_mm FROM rain_gold;
+SELECT 'PILOT_SITE', site, region, measurement, unit, n_days, mean_daily, peak_daily FROM pilot_gold ORDER BY site, measurement;
+SELECT 'PILOT_REGION', region, measurement, unit, count(*), sum(n_days) FROM pilot_gold GROUP BY region, measurement, unit ORDER BY region, measurement;
+SELECT 'PILOT_VALUE', site, `day`, unit, `value`, day_timezone, `source` FROM pilot_silver WHERE site='Madhopur' AND `day`='2024-07-02' AND measurement='river_discharge';
 SQL
 docker cp /tmp/as.sql as-hive:/tmp/as.sql
 docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
 python assistant/archive_check.py hive.csv
 python integration/export_replay.py hive.csv
+python integration/check_multisite.py hive.csv
 python - <<'PY'
 from pathlib import Path
 import os
