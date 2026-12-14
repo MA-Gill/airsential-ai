@@ -6,6 +6,18 @@ A DS422 environmental analytics project for Pakistan and northern India. See [cu
 
 [Architecture, five-minute demo and 30 viva answers](course/guide.md) · [Classroom notebook](course/classroom.ipynb)
 
+## Demo status
+
+| Required part | What is verified | What remains |
+| --- | --- | --- |
+| Kafka → Spark | [Historical replay](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684): 37 offsets, 36 unique records across six sites after checkpoint recovery. | Live producers have not been verified end to end. |
+| HDFS → Hive | [Same cloud run](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684): DataNode restarted; Hive returned the site and regional summaries. | Recovery across private workspace shutdown or deletion has not been verified. |
+| Private chatbot | Search that run for `LANGGRAPH_HIVE_PASS`: real Hive queries, cited dates and a previous-day comparison. | No persistent private demo session is confirmed. |
+| Browser demo and public chatbot | [Browser tests](https://github.com/MA-Gill/airsential-ai/actions/runs/49194721598) covered desktop and mobile, errors and cited saved results; live provider data was checked separately in a cloud preview. | Public Vercel deployment and signed-out production checks are pending. |
+| Spark analytics | [Classroom notebook](course/classroom.ipynb) uses a single modelled river series and a held-out year. | It is not a validated flood forecast or official warning. |
+
+The most recent [main-branch repeat](https://github.com/MA-Gill/airsential-ai/actions/runs/49204865931) stopped during dependency download (HTTP 429), before it could run the tests. For class, open the passing logs above rather than relying on a fresh workflow to finish during a presentation.
+
 ## Run the check from a browser
 
 1. Open [AirSential cloud integration](https://github.com/MA-Gill/airsential-ai/actions/workflows/cloud-test.yml) while signed in to GitHub.
