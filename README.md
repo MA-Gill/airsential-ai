@@ -6,6 +6,18 @@ A DS422 environmental analytics project for Pakistan and northern India. See [cu
 
 [Architecture, five-minute demo and 30 viva answers](course/guide.md) · [Classroom notebook](course/classroom.ipynb)
 
+## [Open the public dashboard](https://airsential-ai.vercel.app/)
+
+The dashboard runs on Vercel Hobby. Open it in a current browser without signing in. Only the web application is published. The course materials, source repository and integration logs remain private.
+
+1. Select **Lahore** in Overview. Read the local timestamp before describing the weather and air estimates.
+2. Open **River flow**. The river selector is independent of the weather city. Check the grid label and the date. These are estimates of river flow, not measurements of flooded streets.
+3. Open **Study** and compare the regression with the previous-day baseline. Explain why the 2024 classifier missed two of the five high-flow days.
+4. Open **Pipeline** and move the rainfall slider through 3 July. This replays an archive verified against Hive. It does not start a cluster.
+5. Open **Ask AirSential**, choose **Lahore archive**, then ask “Which day was wettest?” and “How does that compare with the day before?” The expected results are 5.3 mm total, 3.2 mm on July 3, and a 2 mm increase. Choose **Six-site archive example** to see the cited Madhopur record.
+
+[Signed-out browser evidence](https://github.com/MA-Gill/airsential-ai/actions/runs/49216970705) includes the 1440 px and 390 px checks from 14 December 2026. To recheck production, open [Verify public AirSential](https://github.com/MA-Gill/airsential-ai/actions/workflows/production.yml) and run it once on main. Use the dated replay if a live provider is unavailable.
+
 ## Demo status
 
 | Required part | What is verified | What remains |
@@ -13,7 +25,7 @@ A DS422 environmental analytics project for Pakistan and northern India. See [cu
 | Kafka → Spark | [Historical replay](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684): 37 offsets, 36 unique records across six sites after checkpoint recovery. | Live producers have not been verified end to end. |
 | HDFS → Hive | [Same cloud run](https://github.com/MA-Gill/airsential-ai/actions/runs/49201494684): DataNode restarted; Hive returned the site and regional summaries. | Recovery across private workspace shutdown or deletion has not been verified. |
 | Private chatbot | Search that run for `LANGGRAPH_HIVE_PASS`: real Hive queries, cited dates and a previous-day comparison. | No persistent private demo session is confirmed. |
-| Browser demo and public chatbot | [Browser tests](https://github.com/MA-Gill/airsential-ai/actions/runs/49194721598) covered desktop and mobile, errors and cited saved results; live provider data was checked separately in a cloud preview. | Public Vercel deployment and signed-out production checks are pending. |
+| Browser demo and public chatbot | [Public Vercel deployment](https://airsential-ai.vercel.app/) passed [signed-out checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49216970705) at two widths. [Map and function checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49217098558) also passed. | Live data and background imagery depend on external providers. |
 | Spark analytics | [Classroom notebook](course/classroom.ipynb) uses a single modelled river series and a held-out year. | It is not a validated flood forecast or official warning. |
 
 The most recent [main-branch repeat](https://github.com/MA-Gill/airsential-ai/actions/runs/49204865931) stopped during dependency download (HTTP 429), before it could run the tests. For class, open the passing logs above rather than relying on a fresh workflow to finish during a presentation.
