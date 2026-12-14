@@ -11,20 +11,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - working-directory: web
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npx playwright install chromium --only-shell
-          cp ../checks/live.mjs ./check-production.mjs
-          node check-production.mjs
+          node test/release.mjs https://airsential-ai.vercel.app
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            cp ../checks/live.mjs ./check-production.mjs
+            node check-production.mjs
+          fi
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: public-browser-evidence
           path: web/public-test-*.png
