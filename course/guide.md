@@ -98,4 +98,4 @@ The cloud test runs the left side on a temporary Linux machine. The browser read
 
 ## Browser troubleshooting
 
-Use a current Edge or Chrome browser on Windows. If the live panel is unavailable, check the time and connection, then refresh once. If tiles are blocked, use the city list and river selector. If an API is down, show the dated replay. If a GitHub link returns 404, check that you signed in to the account with private repository access. Keep private account details out of projected screens.
+Use a current Edge or Chrome browser on Windows. If the live panel is unavailable, check the time and connection, then refresh once. If tiles are blocked, use the city list and river selector. If an API is down, show the dated replay. If a GitHub link returns 404, check the link and your access to that repository. Keep private account details out of projected screens.

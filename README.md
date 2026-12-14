@@ -10,7 +10,7 @@ A DS422 environmental analytics project for Pakistan and northern India. See [cu
 
 ## [Open the public dashboard](https://airsential-ai.vercel.app/)
 
-The dashboard runs on Vercel Hobby. Open it in a current browser without signing in. Only the web application is published. The course materials, source repository and integration logs remain private.
+The dashboard runs on Vercel Hobby. Open it in a current browser without signing in. Vercel serves the web application. GitHub controls access to the source, course materials and integration logs separately. Anyone can read them while the repository is public.
 
 1. Select **Lahore** in Overview. Read the local timestamp before describing the weather and air estimates.
 2. Open **River flow**. The river selector is independent of the weather city. Check the grid label and the date. These are estimates of river flow, not measurements of flooded streets.
