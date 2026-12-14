@@ -40,7 +40,8 @@ hdfs dfsadmin -report
 hdfs dfs -mkdir -p /airsential /tmp /user/hive/warehouse
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic rainfall-test --partitions 1 --replication-factor 1
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic multisite-test --partitions 1 --replication-factor 1
-spark-submit --master 'local[2]' --driver-memory 1g --conf spark.hadoop.dfs.replication=1 --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --repositories https://repo.maven.apache.org/maven2 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5 integration/replay.py
+connector_jars=$(bash integration/fetch_kafka_jars.sh /tmp/airsential-kafka-jars)
+spark-submit --master 'local[2]' --driver-memory 1g --conf spark.hadoop.dfs.replication=1 --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --jars "$connector_jars" integration/replay.py
 hdfs dfs -ls /airsential
 datanode_pid() {
   docker top as-hive -eo pid,args | awk '/org[.]apache[.]hadoop[.]hdfs[.]server[.]datanode[.]DataNode/ { print $1 }'
