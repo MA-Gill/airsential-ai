@@ -1,3 +1,5 @@
+import { requestPilot, lookupPilot } from '../lib/pilot.js'
+
 // Multilingual nearest-example intent classifier with character n-grams.
 // A deliberately small vocabulary. Raw messages are not logged or persisted.
 const examples={
@@ -44,6 +46,7 @@ function unsupportedTime(text) {
 export function classify(text,previous=""){
  if(/safety|danger|warning|alert|unsafe|safe|flood|evacua|emergency|sailab|selab|mehfooz|سیلاب|محفوظ|خطر|انتباہ/i.test(text))return 'official'
  if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
+ if(requestPilot(text))return 'pilotArchive'
  if(unsupportedTime(text))return 'unsupportedTime'
  if(/\b(which day|wettest|highest day|sab se zyada)\b|سب سے زیادہ/i.test(text))return previous==='history'||previous==='peak'?'peak':'clarify'
  if(/\b(that|it|same|those)\b/i.test(text)&&/\b(compare|difference|previous|before)\b/i.test(text)){
@@ -68,5 +71,6 @@ export default function handler(req,res){
  if(req.method!=='POST')return res.status(405).end()
  const text=req.body?.text
  if(typeof text!=='string'||!text.trim()||text.length>200)return res.status(400).end()
- return res.status(200).json({intent:classify(text,req.body?.previous)})
+ const intent=classify(text,req.body?.previous)
+ return res.status(200).json(intent==='pilotArchive'?{intent,evidence:lookupPilot(text)}:{intent})
 }

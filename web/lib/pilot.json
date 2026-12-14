@@ -1,0 +1,135 @@
+{
+  "run": "49184604982",
+  "range": [
+    "2024-07-01",
+    "2024-07-03"
+  ],
+  "historical_records": 36,
+  "site_metric_groups": 12,
+  "regional_metric_groups": 4,
+  "example": {
+    "event_id": "Madhopur/river_discharge/2024-07-02",
+    "site": "Madhopur",
+    "region": "IN",
+    "day": "2024-07-02",
+    "measurement": "river_discharge",
+    "unit": "m³/s",
+    "value": 105.41,
+    "mode": "historical",
+    "event_time": "2024-07-02T00:00:00+00:00",
+    "day_timezone": "UTC",
+    "source": "https://flood-api.open-meteo.com/v1/flood?latitude=32.37&longitude=75.6&start_date=2024-07-01&end_date=2024-07-03&daily=river_discharge&timezone=GMT",
+    "grid_lat": 32.375,
+    "grid_lon": 75.625015
+  },
+  "groups": [
+    {
+      "site": "Jhelum",
+      "region": "PK",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 1.333,
+      "peak_daily": 1.8
+    },
+    {
+      "site": "Jhelum",
+      "region": "PK",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 692.33,
+      "peak_daily": 752.36
+    },
+    {
+      "site": "Lahore",
+      "region": "PK",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 1.767,
+      "peak_daily": 3.2
+    },
+    {
+      "site": "Lahore",
+      "region": "PK",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 3.613,
+      "peak_daily": 6.73
+    },
+    {
+      "site": "Madhopur",
+      "region": "IN",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 7.2,
+      "peak_daily": 8.8
+    },
+    {
+      "site": "Madhopur",
+      "region": "IN",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 104.583,
+      "peak_daily": 117.3
+    },
+    {
+      "site": "Pong",
+      "region": "IN",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 5.567,
+      "peak_daily": 11.4
+    },
+    {
+      "site": "Pong",
+      "region": "IN",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 150.593,
+      "peak_daily": 150.71
+    },
+    {
+      "site": "Sukkur",
+      "region": "PK",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 0,
+      "peak_daily": 0
+    },
+    {
+      "site": "Sukkur",
+      "region": "PK",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 3565.117,
+      "peak_daily": 3916.42
+    },
+    {
+      "site": "Taunsa",
+      "region": "PK",
+      "measurement": "precipitation_sum",
+      "unit": "mm",
+      "n_days": 3,
+      "mean_daily": 0,
+      "peak_daily": 0
+    },
+    {
+      "site": "Taunsa",
+      "region": "PK",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "n_days": 3,
+      "mean_daily": 0.03,
+      "peak_daily": 0.03
+    }
+  ]
+}

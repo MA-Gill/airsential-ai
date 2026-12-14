@@ -73,6 +73,9 @@ try {
         await page.getByRole('textbox', { name: 'Question', exact: true }).fill('Which day was wettest?')
         await btn('Send').click()
         await answer.getByText(/2024-07-03.*3.2 mm/).waitFor({ timeout: 12000 })
+        await btn('Six-site archive example').click()
+        await answer.getByText(/Madhopur.*2024-07-02 UTC.*105.41 m³\/s/).waitFor({ timeout: 12000 })
+        assert.match(await answer.getByRole('link', { name: /Source/ }).getAttribute('href'), /^https:\/\/flood-api[.]open-meteo[.]com\//)
       })
       await check('no script errors', () => assert.deepEqual(errors, []))
     } finally {

@@ -5,6 +5,7 @@ import {Atlas} from './Atlas'
 import geo from './geo.json'
 import replay from './replay.json'
 import study from './study.json'
+import pilot from '../lib/pilot.json'
 import './style.css'
 
 const pakistan='https://ffd.pmd.gov.pk/river-state'
@@ -138,6 +139,7 @@ function Research({model}:{model:boolean}){
  <div className="bars">{replay.mm.map((mm,i)=><div key={i}>July {i+1}<i style={{width:(mm*20)+'%',opacity:n>i?1:.12}}/><b>{n>i?mm+' mm':'—'}</b></div>)}</div>
  <label>Replay through July {n} <input type="range" min="1" max="3" value={n} onChange={e=>advance(+e.target.value)}/></label>
  <h2>Cumulative rainfall · {fmt(replay.mm.slice(0,n).reduce((a,b)=>a+b,0))} mm</h2></article>
+ <article><h2>Six-site historical pilot</h2><p>{pilot.historical_records} distinct precipitation and discharge readings from Pakistan and India. Spark removed one repeated event; Hive returned {pilot.site_metric_groups} site/measure groups after an HDFS DataNode restart.</p><p>Example: {pilot.example.site} · {pilot.example.day} {pilot.example.day_timezone} · {pilot.example.value} {pilot.example.unit} modelled discharge.</p><Link href={'https://github.com/MA-Gill/airsential-ai/actions/runs/'+pilot.run}>Verified pipeline run</Link></article>
  <article><h2>Saved integration results</h2><p>13 December 2026 · One temporary runner. These figures describe the completed test.</p>
  <div className="metrics"><Metric title="Kafka" value="4 events" desc="Offsets 0 to 3"/><Metric title="Spark" value="3 days" desc="Duplicate removed"/><Metric title="HDFS" value="1 node" desc="DataNode restart verified"/><Metric title="Hive" value={replay.total+' mm'} desc="Matched independent sum"/></div></article></>
 }
@@ -150,8 +152,8 @@ function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:st
   try{
    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q,previous}),signal:AbortSignal.timeout(9000)})
    if(!r.ok)throw Error()
-   const intent=(await r.json()).intent
-   const result=answer(intent,q)
+   const {intent,evidence}=await r.json()
+   const result=intent==='pilotArchive'&&typeof evidence?.text==='string'?[evidence.text,evidence.source??'']:answer(intent,q)
    remember(result[1]?(intent==='historyCompare'?'history':intent):'')
    add(m=>[[q,...result],...m].slice(0,10))
   }catch{remember('');add(m=>[[q,'Assistant unavailable. Check the dashboard and official sources directly.',''],...m])}
@@ -161,6 +163,7 @@ function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:st
  <div className="sub"><h2>✦ Ask AirSential</h2><button onClick={close} aria-label="Close assistant">✕</button></div>
  <small>{context}</small><p>Answers use the selected locations. Choose another point on the map to change context.</p>
  <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
+ <button className="pilot-example" disabled={busy} onClick={()=>submit('Pilot archive: Madhopur discharge on 2024-07-02')}>Six-site archive example</button>
  <form onSubmit={e=>{e.preventDefault();submit(draft)}}><input aria-label="Question" placeholder="Ask about this point" maxLength={200} value={draft} onChange={e=>edit(e.target.value)}/><button className="primary" disabled={busy}>{busy?'…':'Send'}</button></form>
  <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p>{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>
  {messages.length>0&&<button disabled={busy} onClick={()=>{remember('');add([])}}>Clear chat</button>}<Reports/>
