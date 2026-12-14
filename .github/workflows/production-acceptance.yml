@@ -1,0 +1,28 @@
+name: AirSential public-site acceptance
+on:
+  push:
+    branches: [dot/live-intake]
+    paths: ['.github/workflows/production-acceptance.yml', 'web/test/release.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: airsential-production-acceptance
+  cancel-in-progress: true
+jobs:
+  signed-out:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-fund
+      - run: npx playwright install chromium --only-shell
+      - run: node test/release.mjs https://airsential-ai.vercel.app/
