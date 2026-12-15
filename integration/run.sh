@@ -12,12 +12,19 @@ python -m pip install -q --no-cache-dir scikit-learn==1.6.1 pyspark==3.5.5 kafka
 wait "$kp"
 docker run -d --name as-kafka -p 127.0.0.1:9092:9092 apache/kafka:3.9.1
 wait "$hp"
-docker run -d --init --name as-hive --network host -e HADOOP_LOG_DIR=/tmp -e HADOOP_PID_DIR=/tmp -e HADOOP_HEAPSIZE_MAX=384m --entrypoint /bin/bash apache/hive:4.0.1 -c 'sleep 1200'
+# Each runner allocates a new private volume. Never format an existing volume.
+volume=$(docker volume create)
+start_container() {
+  docker run -d --init --name as-hive --network host -v "$volume:/state" -e HADOOP_LOG_DIR=/tmp -e HADOOP_PID_DIR=/tmp -e HADOOP_HEAPSIZE_MAX=384m --entrypoint /bin/bash apache/hive:4.0.1 -c 'sleep 1200'
+  docker exec -u 0 as-hive bash -c 'chown "$(id -u hive):$(id -g hive)" /state'
+}
+start_container
+docker exec as-hive test ! -e /state/as-namenode
 cat >/tmp/as-hdfs.xml <<'XML'
 <configuration>
 <property><name>dfs.replication</name><value>1</value></property>
-<property><name>dfs.namenode.name.dir</name><value>file:///tmp/as-namenode</value></property>
-<property><name>dfs.datanode.data.dir</name><value>file:///tmp/as-datanode</value></property>
+<property><name>dfs.namenode.name.dir</name><value>file:///state/as-namenode</value></property>
+<property><name>dfs.datanode.data.dir</name><value>file:///state/as-datanode</value></property>
 <property><name>dfs.datanode.hostname</name><value>localhost</value></property>
 <property><name>dfs.namenode.safemode.extension</name><value>0</value></property>
 <property><name>dfs.namenode.datanode.registration.ip-hostname-check</name><value>false</value></property>
@@ -28,7 +35,7 @@ for name in hdfs core; do
   docker cp "/tmp/as-$name.xml" "as-hive:/opt/hadoop/etc/hadoop/$name-site.xml"
 done
 hdfs() { docker exec as-hive /opt/hadoop/bin/hdfs "$@"; }
-# Format ONLY the fresh, unmounted disposable container created above.
+# Format ONLY the fresh, newly allocated disposable volume created above.
 hdfs namenode -format -nonInteractive >/tmp/format.log 2>&1 || { tail -40 /tmp/format.log; exit 1; }
 hdfs --daemon start namenode
 hdfs --daemon start datanode
@@ -62,8 +69,8 @@ test "$new" != "$old"
 echo "DataNode restarted from PID $old to $new"
 hdfs dfsadmin -report | grep 'Live datanodes (1)'
 hdfs dfs -ls /airsential/gold /airsential/pilot/gold
-docker exec -w /tmp as-hive /opt/hive/bin/schematool -dbType derby -initSchema > /tmp/schema.log 2>&1 || { tail -45 /tmp/schema.log; exit 1; }
-docker exec -d -w /tmp as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
+docker exec -w /state as-hive /opt/hive/bin/schematool -dbType derby -initSchema > /tmp/schema.log 2>&1 || { tail -45 /tmp/schema.log; exit 1; }
+docker exec -d -w /state as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
 for i in {1..50}; do
   if nc -z 127.0.0.1 10000; then break; fi
   sleep 2
@@ -101,3 +108,35 @@ report = f"### Integration passed\n\nHistorical replay of Open-Meteo rainfall, L
 print(report)
 with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write(report)
 PY
+
+# Recreate the entire service container and query without formatting or running DDL.
+hdfs --daemon stop datanode
+hdfs --daemon stop namenode
+docker stop -t 8 as-hive
+docker rm as-hive
+start_container
+for name in hdfs core; do
+  docker cp "/tmp/as-$name.xml" "as-hive:/opt/hadoop/etc/hadoop/$name-site.xml"
+done
+
+hdfs --daemon start namenode
+hdfs --daemon start datanode
+for i in {1..15}; do
+  if hdfs dfsadmin -report 2>/dev/null | grep 'Live datanodes (1)'; then break; fi
+  sleep 2
+done
+hdfs dfs -ls /airsential/live/gold
+docker exec -d -w /state as-hive bash -c '/opt/hive/bin/hiveserver2 --hiveconf hive.server2.enable.doAs=false --hiveconf hive.execution.engine=mr --hiveconf hive.server2.thrift.bind.host=127.0.0.1 > /tmp/hs.log 2>&1'
+for i in {1..50}; do
+  if nc -z 127.0.0.1 10000; then break; fi
+  sleep 2
+done
+nc -z 127.0.0.1 10000 || { docker exec as-hive tail -70 /tmp/hs.log; exit 1; }
+
+sed -n '/^SELECT .FRESH./p' /tmp/as.sql >/tmp/recover.sql
+docker cp /tmp/recover.sql as-hive:/tmp/as.sql
+docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee recovered.csv
+grep '^FRESH,' hive.csv > /tmp/original.csv
+grep '^FRESH,' recovered.csv > /tmp/restored.csv
+diff /tmp/original.csv /tmp/restored.csv
+echo 'RECOVERY_PASS HDFS blocks and Hive metastore survived service container replacement'
