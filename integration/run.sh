@@ -40,6 +40,7 @@ hdfs dfsadmin -report
 hdfs dfs -mkdir -p /airsential /tmp /user/hive/warehouse
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic rainfall-test --partitions 1 --replication-factor 1
 docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic multisite-test --partitions 1 --replication-factor 1
+docker exec as-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic airsential-live --partitions 1 --replication-factor 1
 connector_jars=$(bash integration/fetch_kafka_jars.sh /tmp/airsential-kafka-jars)
 spark-submit --master 'local[2]' --driver-memory 1g --conf spark.hadoop.dfs.replication=1 --conf spark.ui.enabled=false --conf spark.sql.shuffle.partitions=2 --jars "$connector_jars" integration/replay.py
 hdfs dfs -ls /airsential
@@ -73,6 +74,8 @@ CREATE EXTERNAL TABLE IF NOT EXISTS rain_silver (site STRING, `day` STRING, mm D
 CREATE EXTERNAL TABLE IF NOT EXISTS rain_gold (site STRING, n_days BIGINT, total_mm DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/gold';
 CREATE EXTERNAL TABLE IF NOT EXISTS pilot_silver (event_id STRING, site STRING, region STRING, `day` STRING, measurement STRING, unit STRING, `value` DOUBLE, `mode` STRING, event_time STRING, day_timezone STRING, `source` STRING, grid_lat DOUBLE, grid_lon DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/pilot/silver';
 CREATE EXTERNAL TABLE IF NOT EXISTS pilot_gold (site STRING, region STRING, measurement STRING, unit STRING, n_days BIGINT, mean_daily DOUBLE, peak_daily DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/pilot/gold';
+CREATE EXTERNAL TABLE IF NOT EXISTS fresh_gold (site STRING, measurement STRING, unit STRING, stamp STRING, reading DOUBLE) STORED AS PARQUET LOCATION 'hdfs://127.0.0.1:9000/airsential/live/gold';
+SELECT 'FRESH', site, measurement, unit, stamp, reading FROM fresh_gold ORDER BY site, measurement;
 SHOW TABLES;
 SELECT site, `day`, mm FROM rain_silver WHERE site='Lahore';
 SELECT site,n_days,total_mm FROM rain_gold;
@@ -82,6 +85,7 @@ SELECT 'PILOT_VALUE', site, `day`, unit, `value`, day_timezone, `source` FROM pi
 SQL
 docker cp /tmp/as.sql as-hive:/tmp/as.sql
 docker exec -w /tmp -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp as-hive /opt/hive/bin/beeline -u 'jdbc:hive2://127.0.0.1:10000/default' -n hive --silent=true --showHeader=false --outputformat=csv2 -f /tmp/as.sql | tee hive.csv
+python integration/fresh.py
 python assistant/archive_check.py hive.csv
 python integration/export_replay.py hive.csv
 python integration/check_multisite.py hive.csv

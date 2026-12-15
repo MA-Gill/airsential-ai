@@ -10,6 +10,14 @@ concurrency:
   group: airsential-integration
   cancel-in-progress: true
 jobs:
+  regions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python integration/regions.py
   pipeline:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -41,6 +49,8 @@ jobs:
         if: always()
         with:
           name: checked-hive-replay
-          path: fresh-replay.json
+          path: |
+            fresh-replay.json
+            verified-live.json
           if-no-files-found: warn
           retention-days: 7

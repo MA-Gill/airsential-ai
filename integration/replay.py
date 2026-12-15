@@ -100,5 +100,7 @@ try:
     Path("expected.txt").write_text(str(round(sum(values),3)))
     print("SPARK PASS: 4 raw messages, 3 unique site-days after recovery.",row,flush=True)
     multisite()
+    from fresh import collect
+    collect(spark,publish,consume,root)
 finally:
     spark.stop()
