@@ -4,6 +4,8 @@
 
 [Dashboard](https://airsential-ai.vercel.app/) · [Report and test evidence](report.md) · [Architecture and 30 viva questions](guide.md) · [Classroom notebook](classroom.ipynb)
 
+For the redesigned dashboard, use the [updated live demo](live-demo.md) at slide 11. The original walkthrough below still works as an archive example.
+
 Start the clock on the first word. One person should control the slides and the browser. Keep the dashboard open on Lahore before the presentation starts.
 
 | Clock | Slides | Role | What to explain |

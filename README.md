@@ -4,7 +4,7 @@
 
 A DS422 environmental analytics project for Pakistan and northern India. See [current progress](PROGRESS.md) for the dashboard, ML study, tested features and remaining work. The [cloud-only Codex brief](CLOUD_BRIEF.md) supersedes earlier instructions for Windows services.
 
-[**Ten-minute group script**](course/team.md) · [**Course report and test evidence**](course/report.md) · [Windows Edge check](https://github.com/MA-Gill/airsential-ai/actions/runs/49347302238)
+[**15 December demo update**](course/live-demo.md) · [**Ten-minute group script**](course/team.md) · [**Course report and test evidence**](course/report.md) · [Windows Edge check](https://github.com/MA-Gill/airsential-ai/actions/runs/49347302238)
 
 [Architecture, five-minute demo and 30 viva answers](course/guide.md) · [Classroom notebook](course/classroom.ipynb)
 
@@ -24,7 +24,7 @@ The dashboard runs on Vercel Hobby. Open it in a current browser without signing
 
 | Required part | What is verified | What remains |
 | --- | --- | --- |
-| Kafka → Spark | [Historical replay](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412138): 37 offsets, 36 unique records across six sites after checkpoint recovery. | Live producers have not been verified end to end. |
+| Kafka → Spark | [Historical replay](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412138): 37 offsets, 36 unique records across six sites after checkpoint recovery. | [Fresh batch](https://github.com/MA-Gill/airsential-ai/actions/runs/49602364248) passed on eight grids. No continuous ingestion between jobs. |
 | HDFS → Hive | [Same cloud run](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412138): DataNode restarted; Hive returned the site and regional summaries. | Recovery across private workspace shutdown or deletion has not been verified. |
 | Private chatbot | Search that run for `LANGGRAPH_HIVE_PASS`: real Hive queries, cited dates and a previous-day comparison. | No persistent private demo session is confirmed. |
 | Browser demo and public chatbot | [Public Vercel deployment](https://airsential-ai.vercel.app/) passed [signed-out checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49218412148) at two widths. [Map and function checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49217098558) also passed. | Live data and background imagery depend on external providers. |
