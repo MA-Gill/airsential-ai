@@ -1,6 +1,6 @@
 # AirSential | Updated classroom demo for 19 December
 
-This 95-second route replaces the live portion of slide 11. Keep the screenshot on slide 3 as the dated 14 December example. The live interface has since changed.
+This 95-second route replaces the live portion of slide 11. Keep the screenshot on slide 3 as the dated 15 December example. The live interface has since changed.
 
 | Clock | Show | Explain |
 | --- | --- | --- |
@@ -30,3 +30,5 @@ The assistant has a limited question classifier with selected multilingual repli
 ## Recovery evidence
 
 In the [container replacement test](https://github.com/MA-Gill/airsential-ai/actions/runs/49603253000), the job stopped the HDFS services, removed the Hive container and attached the same new Docker volume to a replacement. It repeated the Hive query without formatting, recreating tables or reimporting data. All 16 fresh rows matched. Search for **RECOVERY_PASS**. The volume lasts for the hosted job, so this test does not establish persistence between separate runners.
+
+[Classroom screenshots](https://github.com/MA-Gill/airsential-ai/actions/runs/49604157674) · [Windows Edge verification](https://github.com/MA-Gill/airsential-ai/actions/runs/49604157618) · [Public release checks](https://github.com/MA-Gill/airsential-ai/actions/runs/49603995775). The classroom-screens artifact is retained for seven days after the run.

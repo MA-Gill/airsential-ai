@@ -24,7 +24,7 @@ These are speaking roles. Assign them to the people who know those parts best. F
 
 **2 · 0:25** “Rainfall measures depth over time in millimetres. Discharge measures the volume of water passing a river point every second. Water can arrive from upstream. These numbers describe different things, and neither tells us which street is flooded. That is why the weather location and the river grid have separate selectors.”
 
-**3 · 1:05** “This saved production screen shows Lahore on 14 December at 10 am. It displayed 14.2 degrees Celsius and 0.7 millimetres of rain over the preceding 72 hours. When reading a live screen, check the time first. There are 16 preset weather locations and eight candidate flow grids. The blue markers identify model locations. Now imagine one daily reading arrives twice. How do we stop it changing the total?”
+**3 · 1:05** “This saved production screen shows Lahore on 15 December at 10:30 pm. It displayed 11.2 degrees Celsius and 0 millimetres of rain over the preceding 72 hours. When reading a live screen, check the time first. There are 16 preset weather locations and eight candidate flow grids. The blue markers identify model locations. Now imagine one daily reading arrives twice. How do we stop it changing the total?”
 
 ## B · Follow the repeated record
 
