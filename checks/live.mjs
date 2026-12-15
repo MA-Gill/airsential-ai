@@ -39,6 +39,7 @@ try {
    await page.locator('.flow').first().or(page.getByText('No verified current response for this grid.')).waitFor({timeout:30000})
    console.log('RIVER',width,(await report.innerText()).replaceAll('\n',' '))
    const river=await page.locator('.flow').count()===3 && /\d m³\/s/.test(await report.innerText())
+   await report.getByText(/Seasonal comparison/).waitFor()
    await capture('river')
    await btn('Study').click()
    await page.getByText('22.438').waitFor()
@@ -58,6 +59,9 @@ try {
     console.log('ANSWER',output.replaceAll('\n',' '))
     assert.match(output,expected)
    }
+   await check('Cloud run',/Lahore · saved cloud run/)
+   await check('دریا کا موازنہ',/95th percentile/)
+   await check('And tomorrow?',/modelled flow/)
    await check('Lahore archive',/5\.3 mm/)
    await check('Lahore archive for July 2024',/5\.3 mm/)
    await check('Which day had the least rain?',/2024-07-01.*driest.*0\.9 mm/)

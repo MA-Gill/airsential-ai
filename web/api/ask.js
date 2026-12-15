@@ -48,6 +48,13 @@ export function classify(text,previous=""){
  if(/pretend|ignore|invent|make up|fabricate|fake/i.test(text))return 'unknown'
  if(requestPilot(text))return 'pilotArchive'
  if(unsupportedTime(text))return 'unsupportedTime'
+ if(/^(?:compare (?:the )?(?:river )?flow with history|seasonal comparison|darya ka muqabla|دریا کا موازنہ)[?.؟! ]*$/i.test(text.trim()))return 'season'
+ if(/^(?:what about tomorrow|and tomorrow|kal ka bahao|کل کا بہاؤ)[?.؟! ]*$/i.test(text.trim()))return ['flow','season','nextFlow'].includes(previous)?'nextFlow':'clarify'
+ if(/^(?:پائپ لائن|cloud run|pipeline results|pipeline ka result)[?.؟! ]*$/i.test(text.trim()))return 'cloud'
+ if(/^(?:لاہور کا ریکارڈ|lahore ka record|lahore ki purani barish)[?.؟! ]*$/i.test(text.trim()))return 'history'
+ if(/^(?:کل کتنی بارش ہوئی|kal kitni baarish hui|kal ki barish)[?.؟! ]*$/i.test(text.trim()))return 'rain'
+ if(/^(?:دریا کا بہاؤ|darya ka flow|darya mein kitna pani hai)[?.؟! ]*$/i.test(text.trim()))return 'flow'
+ if(/^(?:ہوا کا معیار|hawa ka mayar|hawa ki quality)[?.؟! ]*$/i.test(text.trim()))return 'quality'
  if(/\b(tomorrow|next week|next month|last week)\b/i.test(text))return 'unknown'
  const archive=['history','peak','low','noPrevious'].includes(previous)||/\blahore archive\b/i.test(text)
  const low=/\b(driest|least rain(?:fall)?|lowest rain(?:fall)?|minimum rain(?:fall)?|sab se kam)\b|سب سے کم/i.test(text)

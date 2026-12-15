@@ -25,8 +25,48 @@ function useSeries(url:string,minutes:number,refresh:number){
  return result?.url===url&&result.stamp===refresh?result.record:undefined
 }
 function Message({data}:{data:any}){return data?<small>{data.current?.time.replace('T',' ')} {data.timezone_abbreviation}</small>:<small role="status">{data===null?'Unavailable · check connection or retry later':'Connecting…'}</small>}
-function Metric({title,value,desc}:{title:string,value:string,desc:string}){return <div className="metric"><small>{title}</small><strong>{value}</strong><span>{desc}</span></div>}
-function Reports(){return <aside className="advisory"><b>Official flood information</b><span>Check the issuing agency for current warnings. This research map cannot establish safety or flooded areas.</span><Link href={pakistan}>Pakistan FFD</Link><Link href={india}>India CWC</Link></aside>}
+import historyBySite from './regional.json'
+import snapshot from './verified.json'
+
+const symbols:Record<string,string>={
+ Temperature:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0 M12 9v9',
+ 'Estimated rain · 72 h':'M6 15a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 1 8 M10 14l-2 6m7-6-2 6',
+ 'US AQI':'M2 8h11a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M5 16h9a3 3 0 1 1-3 3',
+ 'PM2.5 · µg/m³':'M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M12 16a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M4 17a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M18 5v1'
+}
+function Range({day,index}:{day:any,index:number}){
+ const low=day.temperature_2m_min.slice(3), high=day.temperature_2m_max.slice(3)
+ const min=Math.min(...low),span=Math.max(.1,Math.max(...high)-min)
+ return <i aria-hidden style={{'--start':(low[index]-min)*100/span+'%','--end':Math.max(0,100-(high[index]-min)*100/span)+'%'} as React.CSSProperties}/>
+}
+function reference(site:string,date:string){
+ const month=Number(date.slice(5,7))
+ return historyBySite[site as keyof typeof historyBySite][month-1]
+}
+function historyUrl(site:{lat:number,lon:number}){
+ return 'https://flood-api.open-meteo.com/v1/flood?latitude='+site.lat+'&longitude='+site.lon+'&start_date=2015-01-01&end_date=2024-12-31&daily=river_discharge'
+}
+function Regional({site,data}:{site:typeof geo.sites[number],data:any}){
+ if(!data)return null
+ const [median,p95]=reference(site.name,data.time[0])
+ const days:string[]=data.time.filter((d:string,i:number)=>data.river_discharge[i]>reference(site.name,d)[1])
+ return <div className="forecast"><b>Seasonal comparison · {site.name}</b>
+ {data.time[0].slice(0,7)} · First forecast day vs the same month in 2015–24. Median {fmt(median)} · 95th percentile {fmt(p95)} m³/s.
+ <p>{days.length?'Above the monthly 95th percentile on '+days.join(', '):'No forecast day exceeds its monthly 95th percentile.'} This research comparison cannot establish flooding or safety.</p>
+ <Link href={historyUrl(site)}>Daily grid history</Link></div>
+}
+function Evidence(){
+ const [name,change]=useState('Lahore')
+ return <article><div className="sub"><h2>Cloud run · verified snapshot</h2><Link href={'https://github.com/MA-Gill/airsential-ai/actions/runs/'+snapshot.run}>Run log</Link></div>
+ <p>Captured {snapshot.utc.replace('T',' ').replace('+00:00',' UTC')} · On-demand job, separate from the current map.</p>
+ <div className="metrics"><Metric title="Kafka" value="17 events" desc={'Partition 0 · offsets '+snapshot.offsets.join('–')}/><Metric title="Spark" value={snapshot.seconds+' s'} desc="Includes publish and checkpoint recovery"/><Metric title="HDFS" value={snapshot.files+' files'} desc="Gold Parquet · one DataNode"/><Metric title="Hive" value={snapshot.rows.length+' rows'} desc="8 grids · duplicate removed"/></div>
+ <select aria-label="Inspect cloud site" value={name} onChange={e=>change(e.target.value)}>{geo.sites.map(s=><option key={s.name}>{s.name}</option>)}</select>
+ {snapshot.rows.filter(r=>r.site===name).map(r=><p className="flow" key={r.measurement}>{r.measurement==='river_discharge'?'Daily flow':'Temperature'} · {r.stamp.replace('T',' ')} UTC <b>{fmt(r.reading,' '+r.unit)}</b></p>)}
+ </article>
+}
+
+function Metric({title,value,desc}:{title:string,value:string,desc:string}){return <div className="metric"><small>{title}</small>{symbols[title]&&<svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d={symbols[title]}/></svg>}<strong>{value}</strong><span>{desc}</span></div>}
+function Reports(){return <aside className="advisory"><b>Official flood information</b><span>Live bulletin status unavailable. Check the issuing agency for current warnings. This research map cannot establish safety or flooded areas.</span><Link href={pakistan}>Pakistan FFD</Link><Link href={india}>India CWC</Link></aside>}
 
 function App(){
  const [place,pick]=useState<Place>(places[0]),[sel,choose]=useState(geo.sites.findIndex(s=>s.name==='Lahore')),[tab,setTab]=useState(0)
@@ -76,7 +116,17 @@ function App(){
   if(intent==='help')return ['Ask about rainfall, air quality or temperature at the selected map point. River questions use the separate river selection.','']
   if(intent==='source')return ['Weather and air quality are Open-Meteo model estimates. Discharge comes from GloFAS. The July archive total was checked against Hive.','https://open-meteo.com/']
   if(intent==='threshold')return ['The Lahore research study calls a day unusual when modelled flow exceeds the monthly 95th percentile from 2015–2022. This threshold applies to that study grid only.',study.source]
+  if(intent==='cloud'){
+   const rows=snapshot.rows.filter(r=>r.site===site.name)
+   return [site.name+' · saved cloud run (UTC). '+rows.map(r=>r.measurement.replaceAll('_',' ')+' '+r.stamp+' · '+r.reading+' '+r.unit).join('. '),'https://github.com/MA-Gill/airsential-ai/actions/runs/'+snapshot.run]
+  }
   if(offline)return [missing,'']
+  if(intent==='season'||intent==='nextFlow'){
+   if(!discharge)return [missing,'']
+   const i=intent==='season'?0:1, date=discharge.time[i], value=discharge.river_discharge[i]
+   const [median,p95]=reference(site.name,date)
+   return [site.name+' · '+date+' UTC · '+fmt(value,' m³/s')+' modelled flow. Same month in 2015–24: median '+fmt(median)+', 95th percentile '+fmt(p95,' m³/s')+'. '+(value>p95?'Above':'At or below')+' this research threshold. No safety assessment.',historyUrl(site)]
+  }
   if(intent==='flow')return [Number.isFinite(discharge?.river_discharge?.[0])?site.name+' grid, '+discharge.time[0]+' UTC. Modelled discharge '+fmt(discharge.river_discharge[0],' m³/s')+'. This is not a gauge reading.':missing,river(site)]
   if(intent==='quality')return [Number.isFinite(a?.pm2_5)?context+' at '+a?.time+' '+air.timezone_abbreviation+' · PM2.5 '+fmt(a.pm2_5,' µg/m³')+', PM10 '+fmt(a.pm10,' µg/m³')+', US AQI '+fmt(a.us_aqi):missing,aq(place)]
   if(intent==='temp')return [Number.isFinite(w?.temperature_2m)?context+' at '+stamp+' · '+fmt(w.temperature_2m,' °C'):missing,wx(place)]
@@ -106,11 +156,11 @@ function App(){
  <div className="links"><Link href={wx(place)}>Weather data</Link><Link href={aq(place)}>Air data</Link></div></article>:
  <article className="report"><h2>Three-day flow forecast</h2><p>GloFAS · daily means in m³/s</p>
  {discharge?discharge.time.map((d:string,i:number)=><p className="flow" key={d}>{dname(d)} <b>{fmt(discharge.river_discharge[i],' m³/s')}</b></p>):<p>{resp===undefined?'Loading flow data…':'No verified current response for this grid.'}</p>}
- <p>Grid centre {site.distance} km from the mapped {site.river} centreline. The nearest mapped river can differ from the model channel.</p>
+ <Regional site={site} data={discharge}/><p>Grid centre {site.distance} km from the mapped {site.river} centreline. The nearest mapped river can differ from the model channel.</p>
  <div className="links"><Link href={river(site)}>GloFAS data</Link><Link href={geo.source}>Natural Earth</Link></div></article>}
  </div>
  {tab===0&&<article className="weekly"><div className="sub"><h2>Seven-day outlook</h2><span>High / low · total rain</span></div><div className="days">
- {day?day.time.slice(3).map((date:string,i:number)=><div key={date}><small>{i===0?'Today':dname(date)}</small><strong>{fmt(day.temperature_2m_max[i+3],'°')} / {fmt(day.temperature_2m_min[i+3],'°')}</strong><span>{fmt(day.precipitation_sum[i+3],' mm')}</span></div>):<Message data={weather}/>}</div></article>}
+ {day?day.time.slice(3).map((date:string,i:number)=><div key={date}><small>{i===0?'Today':dname(date)}</small><strong>{fmt(day.temperature_2m_max[i+3],'°')} / {fmt(day.temperature_2m_min[i+3],'°')}</strong><Range day={day} index={i}/><span>{fmt(day.precipitation_sum[i+3],' mm')}</span></div>):<Message data={weather}/>}</div></article>}
  {tab===1&&<article><h2>Available grid points</h2><div className="chips">{geo.sites.map((s,i)=><button aria-pressed={i===sel} key={s.name} onClick={()=>choose(i)}>{s.river} · {s.name}</button>)}</div></article>}
  </>:<Research model={tab===2}/>}
  <Reports/><footer>AirSential AI · DS422 research prototype <Link href="https://open-meteo.com/">Open-Meteo · CC BY 4.0</Link> <Link href="https://www.globalfloods.eu/">GloFAS</Link></footer>
@@ -135,7 +185,7 @@ function Research({model}:{model:boolean}){
  <article><h2>Did the SVM catch unusual days?</h2><p>A high-flow day exceeds this grid’s monthly 95th percentile from the training years. Only {a.tp+a.fn} days met that definition in {year}.</p>
  <div className="metrics"><Metric title="Detected" value={a.tp+' of '+(a.tp+a.fn)} desc={a.fn+' missed · '+a.fp+' false alarms'}/><Metric title="F1 score" value={String(a.f1)} desc={'Persistence baseline '+b.f1}/></div>
  <p>Precision {fmt(100*a.precision,'%')} · Recall {fmt(100*a.recall,'%')} · Accuracy {fmt(a.accuracy*100,'%')}. Most days were ordinary, so accuracy alone can be misleading.</p>
- </article></>:<><small>HISTORICAL REPLAY · CLOUD TEST</small><h1>From rain to records</h1>
+ </article></>:<><small>PIPELINE · CLOUD TESTS</small><h1>From rain to records</h1><Evidence/>
  <article><div className="sub"><h2>Lahore · 1–3 July 2024</h2><Link href={archive}>Archive</Link></div>
  <p>One duplicate entered the stream. The final Hive total counts each day once.</p>
  <div className="bars">{replay.mm.map((mm,i)=><div key={i}>July {i+1}<i style={{width:(mm*20)+'%',opacity:n>i?1:.12}}/><b>{n>i?mm+' mm':'—'}</b></div>)}</div>
@@ -164,7 +214,7 @@ function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:st
  return <section className="chat" aria-label="Ask AirSential">
  <div className="sub"><h2>✦ Ask AirSential</h2><button onClick={close} aria-label="Close assistant">✕</button></div>
  <small>{context}</small><p>Answers use the selected locations. Choose another point on the map to change context.</p>
- <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
+ <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Seasonal comparison','Cloud run','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
  <button className="pilot-example" disabled={busy} onClick={()=>submit('Pilot archive: Madhopur discharge on 2024-07-02')}>Six-site archive example</button>
  <form onSubmit={e=>{e.preventDefault();submit(draft)}}><input aria-label="Question" placeholder="Ask about this point" maxLength={200} value={draft} onChange={e=>edit(e.target.value)}/><button className="primary" disabled={busy}>{busy?'…':'Send'}</button></form>
  <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p>{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>

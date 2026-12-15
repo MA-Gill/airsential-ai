@@ -51,3 +51,9 @@ test('Archive polarity, ambiguity and boundary dates',()=>{
  assert.equal(classify('How does that compare with the day before?','low'),'noPrevious')
  assert.equal(classify('Lahore archive for July 2025'),'unsupportedTime')
 })
+
+test('River context and multilingual shortcuts',()=>{
+ for(const [q,want] of [['دریا کا موازنہ','season'],['دریا کا بہاؤ','flow'],['hawa ka mayar','quality'],['کل کتنی بارش ہوئی؟','rain'],['pipeline ka result','cloud'],['Lahore ka record','history']])assert.equal(classify(q),want)
+ assert.equal(classify('And tomorrow?','flow'),'nextFlow')
+ assert.equal(classify('And tomorrow?','history'),'clarify')
+})

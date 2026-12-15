@@ -1,0 +1,124 @@
+{
+  "rows": [
+    {
+      "site": "Akhnoor",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 0.03
+    },
+    {
+      "site": "Akhnoor",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 8.5
+    },
+    {
+      "site": "Jhelum",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 343.35
+    },
+    {
+      "site": "Jhelum",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 9.3
+    },
+    {
+      "site": "Lahore",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 22.07
+    },
+    {
+      "site": "Lahore",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 12.2
+    },
+    {
+      "site": "Madhopur",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 29.34
+    },
+    {
+      "site": "Madhopur",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 9.7
+    },
+    {
+      "site": "Marala",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 9.54
+    },
+    {
+      "site": "Marala",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 9.9
+    },
+    {
+      "site": "Pong",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 145.89
+    },
+    {
+      "site": "Pong",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 11.4
+    },
+    {
+      "site": "Sukkur",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 1141.88
+    },
+    {
+      "site": "Sukkur",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 15.7
+    },
+    {
+      "site": "Taunsa",
+      "measurement": "river_discharge",
+      "unit": "m³/s",
+      "stamp": "2026-12-15",
+      "reading": 0
+    },
+    {
+      "site": "Taunsa",
+      "measurement": "temperature_2m",
+      "unit": "°C",
+      "stamp": "2026-12-15T17:15",
+      "reading": 12.3
+    }
+  ],
+  "offsets": [
+    0,
+    16
+  ],
+  "files": 1,
+  "seconds": 6.34,
+  "utc": "2026-12-15T17:28:21+00:00",
+  "run": "49602364248"
+}

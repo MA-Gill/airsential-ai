@@ -27,6 +27,10 @@ try{
   console.log('Weather status',width,await page.locator('.report').innerText())
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.screenshot({path:'overview-'+width+'.png',fullPage:true})
+  if(process.env.AIRSENTIAL_REVIEW){
+   const b=(await page.screenshot({type:'jpeg',quality:74})).toString('base64')
+   for(let i=0;i<b.length;i+=4000)console.log('VIEW'+width+' '+b.slice(i,i+4000))
+  }
   await page.getByLabel('Search city').fill('Delhi')
   await page.getByLabel('Search city').press('Enter')
   await page.getByRole('heading',{name:'Delhi'}).waitFor()
@@ -41,7 +45,12 @@ try{
   await page.screenshot({path:'study-'+width+'.png',fullPage:true})
   await btn('Pipeline').click()
   await page.getByText(/Cumulative rainfall/).waitFor()
+  await page.getByLabel('Inspect cloud site').selectOption({label:'Madhopur'})
+  await page.getByText(/Daily flow ·/).waitFor()
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await btn('✦ Ask AirSential').click()
+  await btn('Cloud run').click()
+  await page.locator('.reply').first().getByText(/Sukkur · saved cloud run/).waitFor({timeout:7000})
   await btn('Lahore archive').click()
   await page.locator('.reply').getByText(/Hive archive total was 5.3/).waitFor({timeout:5000})
   async function follow(question,pattern){
