@@ -23,3 +23,10 @@ jobs:
           npx playwright install chromium --only-shell
           cp ../checks/field.mjs ./check-production.mjs
           node check-production.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: classroom-screens
+          path: web/demo-*.png
+          retention-days: 7

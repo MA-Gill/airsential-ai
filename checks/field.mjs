@@ -2,12 +2,13 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const b=await chromium.launch()
 try{
- const p=await b.newPage({viewport:{width:1440,height:900}})
+ const p=await b.newPage({viewport:{width:1440,height:960}})
  p.setDefaultTimeout(17000)
  await p.goto('https://airsential-ai.vercel.app/',{waitUntil:'domcontentloaded'})
  const button=name=>p.getByRole('button',{name,exact:true})
  async function shot(name,area){
   const buf=await area.screenshot({type:'jpeg',quality:79})
+  await area.screenshot({path:'demo-'+name+'.png'})
   const jpg=buf.toString('base64')
   console.log('LEN '+name+' '+jpg.length)
   for(let i=0;i<jpg.length;i+=4096)console.log('SHOT '+name+' '+jpg.slice(i,i+4096))
@@ -32,4 +33,11 @@ try{
  await button('Close assistant').click()
  await button('Study').click()
  await shot('study',p)
+ await button('River flow').click()
+ await p.locator('.forecast').waitFor()
+ await shot('river',p)
+ await button('Pipeline').click()
+ await p.getByText(/Cloud run · verified/).waitFor()
+ await p.locator('.run').getByRole('link').waitFor({timeout:8000}).catch(()=>{})
+ await shot('pipeline',p)
 }finally{await b.close()}

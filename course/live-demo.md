@@ -26,3 +26,7 @@ If the network fails, use slides 3, 5 and 10 as dated examples. For questions ab
 - “Lahore archive” followed by “Which day had the least rain?”
 
 The assistant has a limited question classifier with selected multilingual replies. The site links to official information. It cannot verify an active local bulletin or issue evacuation instructions.
+
+## Recovery evidence
+
+In the [container replacement test](https://github.com/MA-Gill/airsential-ai/actions/runs/49603253000), the job stopped the HDFS services, removed the Hive container and attached the same new Docker volume to a replacement. It repeated the Hive query without formatting, recreating tables or reimporting data. All 16 fresh rows matched. Search for **RECOVERY_PASS**. The volume lasts for the hosted job, so this test does not establish persistence between separate runners.
