@@ -34,8 +34,17 @@ export function Atlas({place,pick,site,showRiver}:{place:Place,pick:(s:Place)=>v
   if(!m)return
   selected.current?.remove()
   selected.current=L.circleMarker([place.lat,place.lon],{radius:12,weight:4,color:'#fff',fillOpacity:1,fillColor:'#e35c34',interactive:false}).addTo(m)
-  m.panTo([place.lat,place.lon],{animate:false})
+  if(site<0)m.panTo([place.lat,place.lon],{animate:false})
  },[place])
- useEffect(()=>{const s=geo.sites[site];if(map.current){if(s&&site>=0)map.current.panTo([s.lat,s.lon]);else map.current.panTo([place.lat,place.lon])}},[site])
+ useEffect(()=>{const s=geo.sites[site];if(map.current){const m=map.current
+   m.eachLayer(layer=>{
+    if(layer instanceof L.Marker){
+     const matched=!!s&&layer.options.title===s.name+' flow grid'
+     layer.getElement()?.classList.toggle('activeRiver',matched)
+     layer.setZIndexOffset(matched?1000:0)
+    }
+   })
+   selected.current?.setStyle({opacity:s?0:1,fillOpacity:s?0:1})
+   if(s)m.panTo([s.lat,s.lon]);else m.panTo([place.lat,place.lon])}},[site,place])
  return <div className="atlas"><div className="map" ref={host} aria-label="Select a weather point or river grid on the map"/><div className="legend">● Weather &nbsp; <b>≈</b> Flow grid &nbsp; <em>●</em> Selected</div>{error&&<small className="warn">Map tiles incomplete. Use the location menu.</small>}</div>
 }

@@ -55,11 +55,30 @@ function Regional({site,data}:{site:typeof geo.sites[number],data:any}){
  <p>{days.length?'Above the monthly 95th percentile on '+days.join(', '):'No forecast day exceeds its monthly 95th percentile.'} This research comparison cannot establish flooding or safety.</p>
  <Link href={historyUrl(site)}>Daily grid history</Link></div>
 }
+function RunStatus(){
+ const [run,setRun]=useState<{id:number,status:string,time:string}|null>()
+ useEffect(()=>{
+  const c=new AbortController()
+  const update=async()=>{
+   try{
+    const r=await fetch('https://api.github.com/repos/MA-Gill/airsential-ai/actions/workflows/cloud-test.yml/runs?branch=main&per_page=1',{signal:AbortSignal.any([c.signal,AbortSignal.timeout(7000)]),credentials:'omit',cache:'no-store'})
+    if(!r.ok)throw Error()
+    const v=(await r.json()).workflow_runs[0]
+    if(!Number.isSafeInteger(v.id))throw Error()
+    if(!c.signal.aborted)setRun({id:v.id,status:v.conclusion||v.status,time:new Date(v.updated_at).toISOString().slice(0,16).replace('T',' ')})
+   }catch{if(!c.signal.aborted)setRun(null)}
+  }
+  update()
+  const handle=setInterval(update,120000)
+  return ()=>{c.abort();clearInterval(handle)}
+ },[])
+ return <p className="run">{run?<><Link href={'https://github.com/MA-Gill/airsential-ai/actions/runs/'+run.id}>Latest main workflow</Link> · {run.status} · updated {run.time} UTC</>:run===undefined?'Checking cloud workflow…':'Current workflow status unavailable. Showing saved evidence.'}</p>
+}
 function Evidence(){
  const [name,change]=useState('Lahore')
  return <article><div className="sub"><h2>Cloud run · verified snapshot</h2><Link href={'https://github.com/MA-Gill/airsential-ai/actions/runs/'+snapshot.run}>Run log</Link></div>
- <p>Captured {snapshot.utc.replace('T',' ').replace('+00:00',' UTC')} · On-demand job, separate from the current map.</p>
- <div className="metrics"><Metric title="Kafka" value="17 events" desc={'Partition 0 · offsets '+snapshot.offsets.join('–')}/><Metric title="Spark" value={snapshot.seconds+' s'} desc="Includes publish and checkpoint recovery"/><Metric title="HDFS" value={snapshot.files+' files'} desc="Gold Parquet · one DataNode"/><Metric title="Hive" value={snapshot.rows.length+' rows'} desc="8 grids · duplicate removed"/></div>
+ <RunStatus/><p>Captured {snapshot.utc.replace('T',' ').replace('+00:00',' UTC')} · On-demand job, separate from the current map.</p>
+ <div className="metrics"><Metric title="Kafka" value={(snapshot.offsets[1]-snapshot.offsets[0]+1)+' events'} desc={'Partition 0 · offsets '+snapshot.offsets.join('–')}/><Metric title="Spark" value={snapshot.seconds+' s'} desc="Includes publish and checkpoint recovery"/><Metric title="HDFS" value={snapshot.files+' files'} desc="Gold Parquet · one DataNode"/><Metric title="Hive" value={snapshot.rows.length+' rows'} desc="8 grids · duplicate removed"/></div>
  <select aria-label="Inspect cloud site" value={name} onChange={e=>change(e.target.value)}>{geo.sites.map(s=><option key={s.name}>{s.name}</option>)}</select>
  {snapshot.rows.filter(r=>r.site===name).map(r=><p className="flow" key={r.measurement}>{r.measurement==='river_discharge'?'Daily flow':'Temperature'} · {r.stamp.replace('T',' ')} UTC <b>{fmt(r.reading,' '+r.unit)}</b></p>)}
  </article>
@@ -95,7 +114,7 @@ function App(){
   if(intent==='unsupportedTime')return ['I cannot verify that date or time range. Try yesterday’s rainfall, the last 72 completed hours, or the Lahore archive (1–3 July 2024).','']
   if(intent==='clarify')return ['Which reading? Ask about yesterday’s rain or the Lahore archive first.','']
   const historical=['history','peak','historyCompare','low','noPrevious'].includes(intent)
-  const target=historical?replay.site:intent==='flow'?site.name:place.name
+  const target=historical?replay.site:['season','flow','nextFlow','cloud'].includes(intent)?site.name:place.name
   const names=[...places,...geo.sites].map(p=>p.name.toLowerCase())
   const lower=q.trim().toLowerCase()
   const named=names.find(name=>name!==target.toLowerCase()&&new RegExp('\\b'+name+'\\b').test(lower))
@@ -116,6 +135,7 @@ function App(){
   if(intent==='help')return ['Ask about rainfall, air quality or temperature at the selected map point. River questions use the separate river selection.','']
   if(intent==='source')return ['Weather and air quality are Open-Meteo model estimates. Discharge comes from GloFAS. The July archive total was checked against Hive.','https://open-meteo.com/']
   if(intent==='threshold')return ['The Lahore research study calls a day unusual when modelled flow exceeds the monthly 95th percentile from 2015–2022. This threshold applies to that study grid only.',study.source]
+  const urdu=/[\u0600-\u06ff]/.test(q),roman=/\b(darya|kal|pani|hawa|muqabla|bahao|kitni|mausam)\b/i.test(q)
   if(intent==='cloud'){
    const rows=snapshot.rows.filter(r=>r.site===site.name)
    return [site.name+' · saved cloud run (UTC). '+rows.map(r=>r.measurement.replaceAll('_',' ')+' '+r.stamp+' · '+r.reading+' '+r.unit).join('. '),'https://github.com/MA-Gill/airsential-ai/actions/runs/'+snapshot.run]
@@ -125,12 +145,16 @@ function App(){
    if(!discharge)return [missing,'']
    const i=intent==='season'?0:1, date=discharge.time[i], value=discharge.river_discharge[i]
    const [median,p95]=reference(site.name,date)
+   if(urdu)return [site.name+' · '+date+' UTC · دریا کے بہاؤ کا تخمینہ '+fmt(value,' m³/s')+'۔ اسی مہینے کا تاریخی وسطانیہ '+fmt(median)+' اور 95th percentile '+fmt(p95,' m³/s')+' ہے۔ یہ سرکاری انتباہ نہیں۔',historyUrl(site)]
+   if(roman)return [site.name+' · '+date+' UTC · Darya ka andazati bahao '+fmt(value,' m³/s')+'. Is mahinay ka median '+fmt(median)+' aur 95th percentile '+fmt(p95,' m³/s')+'. Yeh sarkari warning nahi hai.',historyUrl(site)]
    return [site.name+' · '+date+' UTC · '+fmt(value,' m³/s')+' modelled flow. Same month in 2015–24: median '+fmt(median)+', 95th percentile '+fmt(p95,' m³/s')+'. '+(value>p95?'Above':'At or below')+' this research threshold. No safety assessment.',historyUrl(site)]
   }
+  if(intent==='flow'&&(urdu||roman)&&discharge)return [site.name+' · '+discharge.time[0]+' UTC · '+(urdu?'دریا کے بہاؤ کا تخمینہ ':'Darya ka andazati bahao ')+fmt(discharge.river_discharge[0],' m³/s'),river(site)]
   if(intent==='flow')return [Number.isFinite(discharge?.river_discharge?.[0])?site.name+' grid, '+discharge.time[0]+' UTC. Modelled discharge '+fmt(discharge.river_discharge[0],' m³/s')+'. This is not a gauge reading.':missing,river(site)]
   if(intent==='quality')return [Number.isFinite(a?.pm2_5)?context+' at '+a?.time+' '+air.timezone_abbreviation+' · PM2.5 '+fmt(a.pm2_5,' µg/m³')+', PM10 '+fmt(a.pm10,' µg/m³')+', US AQI '+fmt(a.us_aqi):missing,aq(place)]
   if(intent==='temp')return [Number.isFinite(w?.temperature_2m)?context+' at '+stamp+' · '+fmt(w.temperature_2m,' °C'):missing,wx(place)]
   if(intent==='rain'||intent==='compare'){
+   if(intent==='rain'&&(urdu||roman)&&!/[0-9۰-۹]/.test(q)&&Number.isFinite(day?.precipitation_sum?.[2]))return [context+' · '+day.time[2]+' · '+(urdu?'گزشتہ دن کی بارش کا تخمینہ ':'Pichlay din ki andazati barish ')+fmt(day.precipitation_sum[2],' mm'),wx(place)]
    if(/\b72\s*(?:hours?|hrs?)\b/i.test(q))return [Number.isFinite(rain72(weather))?context+' · '+fmt(rain72(weather),' mm')+' in the 72 completed hours ending near '+stamp:missing,wx(place)]
    const x=day?.precipitation_sum[2],y=day?.precipitation_sum[1]
    return [Number.isFinite(x)&&Number.isFinite(y)?context+' · '+day.time[2]+': '+fmt(x,' mm')+'. '+day.time[1]+': '+fmt(y,' mm')+'. Difference '+fmt(x-y,' mm')+'.':missing,wx(place)]
@@ -213,11 +237,11 @@ function Chat({close,context,answer}:{close:()=>void,context:string,answer:(i:st
  }
  return <section className="chat" aria-label="Ask AirSential">
  <div className="sub"><h2>✦ Ask AirSential</h2><button onClick={close} aria-label="Close assistant">✕</button></div>
- <small>{context}</small><p>Answers use the selected locations. Choose another point on the map to change context.</p>
- <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Seasonal comparison','Cloud run','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
+ <small>{context}</small><p>Ask in English, Urdu or Roman Urdu. Select a map point to change location.</p>
+ <div className="chips">{['Yesterday’s rain','Compare rainfall','Air quality','River flow','Seasonal comparison','And tomorrow?','Cloud run','Lahore archive'].map(q=><button key={q} disabled={busy} onClick={()=>submit(q)}>{q}</button>)}</div>
  <button className="pilot-example" disabled={busy} onClick={()=>submit('Pilot archive: Madhopur discharge on 2024-07-02')}>Six-site archive example</button>
  <form onSubmit={e=>{e.preventDefault();submit(draft)}}><input aria-label="Question" placeholder="Ask about this point" maxLength={200} value={draft} onChange={e=>edit(e.target.value)}/><button className="primary" disabled={busy}>{busy?'…':'Send'}</button></form>
- <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p>{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>
+ <div aria-live="polite">{messages.map(([q,a,link],i)=><div key={i} className="reply"><b dir="auto">{q}</b><p dir="auto">{a}</p>{link&&<Link href={link}>Source</Link>}</div>)}</div>
  {messages.length>0&&<button disabled={busy} onClick={()=>{remember('');add([])}}>Clear chat</button>}<Reports/>
  </section>
 }

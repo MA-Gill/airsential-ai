@@ -40,6 +40,7 @@ try {
    console.log('RIVER',width,(await report.innerText()).replaceAll('\n',' '))
    const river=await page.locator('.flow').count()===3 && /\d m³\/s/.test(await report.innerText())
    await report.getByText(/Seasonal comparison/).waitFor()
+   assert.equal(await page.locator('.activeRiver').count(),1)
    await capture('river')
    await btn('Study').click()
    await page.getByText('22.438').waitFor()
@@ -61,6 +62,7 @@ try {
    }
    await check('Cloud run',/Lahore · saved cloud run/)
    await check('دریا کا موازنہ',/95th percentile/)
+   await check('kal ka bahao',/andazati bahao/)
    await check('And tomorrow?',/modelled flow/)
    await check('Lahore archive',/5\.3 mm/)
    await check('Lahore archive for July 2024',/5\.3 mm/)
